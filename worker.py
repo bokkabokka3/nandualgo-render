@@ -10,6 +10,7 @@ LOOP_SECONDS = int(os.getenv("LOOP_SECONDS", "900"))
 
 EXT_M, VOL_M, SL_M, TRAIL_M = 0.48, 1.15, 1.6, 3.15
 MAX_LEGS, RISK_PER_LEG = 4, 0.012
+AUTO_TRADE = True
 
 def fetch_klines(limit=320):
     qs = urllib.parse.urlencode({"symbol": SYMBOL, "interval": INTERVAL, "limit": limit})
@@ -84,6 +85,58 @@ def put_json(path, payload):
     with urllib.request.urlopen(req, timeout=20) as r:
         return r.status
 
+def get_json(path):
+    url = f"{DB_BASE_URL}/{path.lstrip('/')}.json"
+    try:
+        with urllib.request.urlopen(url, timeout=15) as r:
+            return json.loads(r.read().decode())
+    except Exception:
+        return None
+
+def update_auto_paper_trade(signal, price, sl, trail_ref):
+    state = get_json("paper_trade/state")
+    if not isinstance(state, dict):
+        state = {"balance": 10000.0, "position": None, "last_action": "Initialized", "updated_at": int(time.time())}
+
+    balance = float(state.get("balance", 10000.0))
+    pos = state.get("position")
+    action = state.get("last_action", "Waiting for BUY/SELL signal")
+
+    if pos:
+        side = pos.get("side")
+        entry = float(pos.get("entry", price))
+        size = float(pos.get("size", 0.0))
+        pos_sl = pos.get("sl")
+        hit_sl = (side == "BUY" and pos_sl and price <= float(pos_sl)) or (side == "SELL" and pos_sl and price >= float(pos_sl))
+        opposite = (side == "BUY" and signal == "SELL") or (side == "SELL" and signal == "BUY")
+
+        if hit_sl or opposite:
+            pnl = (price - entry) * size if side == "BUY" else (entry - price) * size
+            balance = round(balance + pnl, 2)
+            reason = "SL HIT" if hit_sl else "OPPOSITE SIGNAL"
+            action = f"AUTO CLOSED {side} ({reason}) PnL: ${pnl:+.2f}"
+            pos = None
+
+    if not pos and AUTO_TRADE and signal in ("BUY", "SELL"):
+        size = round((balance * 0.5) / price, 6)
+        pos = {
+            "side": signal,
+            "entry": round(price, 2),
+            "size": size,
+            "sl": sl,
+            "trail_ref": trail_ref,
+            "opened_at": int(time.time())
+        }
+        action = f"AUTO OPENED {signal} @ ${price:.2f}"
+
+    put_json("paper_trade/state", {
+        "auto_trade": AUTO_TRADE,
+        "balance": balance,
+        "position": pos,
+        "last_action": action,
+        "updated_at": int(time.time())
+    })
+
 def sync_once():
     cs = fetch_klines()
     closed = cs[:-1]
@@ -104,7 +157,7 @@ def sync_once():
         "app_name": "Nandu Algo",
         "engine": "C2_A_BTC_4H",
         "mode": "RENDER_LOOP",
-        "auto_trade": False,
+        "auto_trade": AUTO_TRADE,
         "kill_switch": False,
         "max_legs": MAX_LEGS,
         "risk_per_leg": RISK_PER_LEG
@@ -126,6 +179,8 @@ def sync_once():
     news_data = fetch_news_sentiment()
     if news_data:
         put_json("news/latest", news_data)
+
+    update_auto_paper_trade(signal, round(c["c"], 2), sl, trail_ref)
 
 def loop_runner():
     while True:
