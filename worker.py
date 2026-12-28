@@ -1,4 +1,5 @@
 import os, time, json, urllib.request, urllib.parse
+import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import threading
 
@@ -17,6 +18,51 @@ def fetch_klines(limit=320):
     with urllib.request.urlopen(req, timeout=20) as r:
         data = json.loads(r.read().decode())
     return [{"t": int(x[0]), "o": float(x[1]), "h": float(x[2]), "l": float(x[3]), "c": float(x[4]), "v": float(x[5])} for x in data]
+
+def fetch_news_sentiment():
+    bull_words = ["surge", "rally", "bull", "bullish", "etf", "approval", "breakout", "gain", "high", "buy", "inflow", "adoption", "soar", "positive", "pump", "upgrade", "record"]
+    bear_words = ["crash", "dump", "bear", "bearish", "drop", "fall", "low", "sell", "outflow", "hack", "ban", "lawsuit", "sec", "fear", "plunge", "decline", "risk", "liquidat"]
+    try:
+        req = urllib.request.Request(
+            "https://cointelegraph.com/rss/tag/bitcoin",
+            headers={"User-Agent": "Mozilla/5.0"}
+        )
+        with urllib.request.urlopen(req, timeout=15) as r:
+            xml_data = r.read()
+        root = ET.fromstring(xml_data)
+        items = root.findall(".//item")[:15]
+        bull, bear = 0, 0
+        latest_title = "BTC market news synced"
+        for idx, item in enumerate(items):
+            title_el = item.find("title")
+            desc_el = item.find("description")
+            title = title_el.text if title_el is not None and title_el.text else ""
+            desc = desc_el.text if desc_el is not None and desc_el.text else ""
+            if idx == 0 and title:
+                latest_title = title.strip()
+            text = (title + " " + desc).lower()
+            for w in bull_words:
+                if w in text:
+                    bull += 1
+            for w in bear_words:
+                if w in text:
+                    bear += 1
+        label = "NEUTRAL"
+        if bull > bear + 2:
+            label = "BULLISH"
+        elif bear > bull + 2:
+            label = "BEARISH"
+        return {
+            "sentiment": label,
+            "count": len(items),
+            "bull": bull,
+            "bear": bear,
+            "headline": latest_title,
+            "updated_at": int(time.time())
+        }
+    except Exception as e:
+        print("News fetch error:", e, flush=True)
+        return None
 
 def ema(vals, p):
     k = 2.0 / (p + 1)
@@ -76,6 +122,10 @@ def sync_once():
         "w90d": {"net": 233.50, "dd": 2.46, "trades": 12, "wr": 50.0, "pf": 4.28},
         "updated_at": int(time.time())
     })
+
+    news_data = fetch_news_sentiment()
+    if news_data:
+        put_json("news/latest", news_data)
 
 def loop_runner():
     while True:
