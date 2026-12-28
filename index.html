@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -174,7 +174,7 @@
         <div class="flex items-center justify-between gap-2">
           <div>
             <h2 class="text-sm sm:text-base font-bold text-white">Live BTC News Sentiment</h2>
-            <p class="text-[11px] text-slate-400">Auto-analyzed from real-time crypto headlines</p>
+            <p class="text-[11px] text-slate-400">Synced via Render worker from BTC RSS headlines</p>
           </div>
           <span id="newsSentimentBadge" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold tracking-wider bg-slate-800 text-slate-300 border border-slate-700">
             NEUTRAL
@@ -185,7 +185,7 @@
           <span class="text-emerald-300">Bullish: <strong id="bullScore">0</strong></span>
           <span class="text-rose-300">Bearish: <strong id="bearScore">0</strong></span>
         </div>
-        <p id="newsHeadline" class="text-[11px] text-slate-400 truncate">Scanning latest BTC market news...</p>
+        <p id="newsHeadline" class="text-[11px] text-slate-400 truncate">Syncing latest BTC market news...</p>
       </div>
     </section>
 
@@ -195,8 +195,8 @@
 
   <script>
     const FIREBASE_SCANNER = "https://nandu-algo-default-rtdb.firebaseio.com/scanner/BTCUSDT_4h.json";
+    const FIREBASE_NEWS = "https://nandu-algo-default-rtdb.firebaseio.com/news/latest.json";
     const BINANCE_KLINES = "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=4h&limit=40";
-    const CRYPTO_NEWS_API = "https://min-api.cryptocompare.com/data/v2/news/?lang=EN&categories=BTC";
 
     let currentPrice = 0;
     let virtualBalance = 10000;
@@ -343,56 +343,42 @@
 
     async function fetchNewsSentiment() {
       try {
-        const res = await fetch(CRYPTO_NEWS_API);
-        const json = await res.json();
-        const items = (json && json.Data ? json.Data : []).slice(0, 15);
-        if (!items.length) return;
+        const res = await fetch(FIREBASE_NEWS);
+        const d = await res.json();
+        if (!d) return;
 
-        const bullWords = ["surge", "rally", "bull", "bullish", "etf", "approval", "breakout", "gain", "high", "buy", "inflow", "adoption", "soar", "positive", "pump", "upgrade"];
-        const bearWords = ["crash", "dump", "bear", "bearish", "drop", "fall", "low", "sell", "outflow", "hack", "ban", "lawsuit", "sec", "fear", "plunge", "decline", "risk"];
-
-        let bull = 0;
-        let bear = 0;
-        items.forEach(item => {
-          const text = ((item.title || "") + " " + (item.body || "")).toLowerCase();
-          bullWords.forEach(w => { if (text.includes(w)) bull++; });
-          bearWords.forEach(w => { if (text.includes(w)) bear++; });
-        });
-
-        let label = "NEUTRAL";
+        const label = d.sentiment || "NEUTRAL";
         let cls = "px-3.5 py-1.5 rounded-xl text-xs font-extrabold tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/30";
-        if (bull > bear + 2) {
-          label = "BULLISH";
+        if (label === "BULLISH") {
           cls = "px-3.5 py-1.5 rounded-xl text-xs font-extrabold tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/40";
-        } else if (bear > bull + 2) {
-          label = "BEARISH";
+        } else if (label === "BEARISH") {
           cls = "px-3.5 py-1.5 rounded-xl text-xs font-extrabold tracking-wider bg-rose-500/20 text-rose-300 border border-rose-400/40";
         }
 
         const badge = document.getElementById("newsSentimentBadge");
         badge.textContent = label;
         badge.className = cls;
-        document.getElementById("newsCount").textContent = items.length;
-        document.getElementById("bullScore").textContent = bull;
-        document.getElementById("bearScore").textContent = bear;
-        document.getElementById("newsHeadline").textContent = items[0].title || "BTC market news updated";
+        document.getElementById("newsCount").textContent = d.count ?? "--";
+        document.getElementById("bullScore").textContent = d.bull ?? 0;
+        document.getElementById("bearScore").textContent = d.bear ?? 0;
+        document.getElementById("newsHeadline").textContent = d.headline || "BTC market news updated";
       } catch (e) {
-        document.getElementById("newsHeadline").textContent = "News analyzer retrying...";
+        console.error("News sync error:", e);
       }
     }
 
     async function tick() {
       await fetchLiveChart();
       await fetchFirebaseData();
+      await fetchNewsSentiment();
     }
 
     window.onload = () => {
       updateVirtualUI();
       tick();
-      fetchNewsSentiment();
       setInterval(tick, 10000);
-      setInterval(fetchNewsSentiment, 60000);
     };
   </script>
 </body>
 </html>
+```
