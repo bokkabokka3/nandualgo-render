@@ -94,16 +94,16 @@
       <section class="glass rounded-2xl p-4 shadow-xl lg:col-span-2 flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 id="chartTitle" class="text-sm sm:text-base font-bold text-white">BTCUSDT 4H Live Chart</h2>
-            <p class="text-[11px] text-slate-400">Auto-updating every 10s from Binance Vision</p>
+            <h2 id="chartTitle" class="text-sm sm:text-base font-bold text-white">BTCUSDT 4H Live Chart (TradingView)</h2>
+            <p class="text-[11px] text-slate-400">Real-time candlesticks powered by TradingView</p>
           </div>
           <div class="flex items-center gap-3 text-xs">
             <span id="emaLabelWrap" class="text-slate-400">EMA50/200: <strong id="emaValues" class="text-slate-200">-- / --</strong></span>
             <span class="text-slate-400">ATR/Vol: <strong id="atrVolValues" class="text-purple-300">-- • --x</strong></span>
           </div>
         </div>
-        <div class="relative w-full h-64 sm:h-72">
-          <canvas id="btcChart"></canvas>
+        <div class="relative w-full h-72 sm:h-80 rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
+          <div id="tvChartContainer" class="w-full h-full"></div>
         </div>
       </section>
 
@@ -204,7 +204,7 @@
 
     <div id="toast" class="fixed bottom-4 right-4 hidden glass px-4 py-2.5 rounded-xl text-xs font-semibold text-white shadow-2xl border border-emerald-500/40 z-50"></div>
   </div>
-
+  <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
   <script>
     const FIREBASE_SCANNER = "https://nandu-algo-default-rtdb.firebaseio.com/scanner/BTCUSDT_4h.json";
     const FIREBASE_GOLD = "https://nandu-algo-default-rtdb.firebaseio.com/scanner/PAXGUSDT_4h.json";
@@ -219,33 +219,53 @@
     let positions = [];
     let currentPrice = 0;
     let currentGoldPrice = 0;
-    let chartInstance = null;
     let latestBtcScanner = null;
     let latestGoldScanner = null;
     let latestBtcNews = null;
     let latestGoldNews = null;
+
+    function loadTradingViewChart(tab) {
+      const container = document.getElementById("tvChartContainer");
+      if (!container || typeof TradingView === "undefined") return;
+      container.innerHTML = "";
+      new TradingView.widget({
+        autosize: true,
+        symbol: tab === "BTC" ? "BINANCE:BTCUSDT" : "BINANCE:PAXGUSDT",
+        interval: tab === "BTC" ? "240" : "60",
+        timezone: "Asia/Kolkata",
+        theme: "dark",
+        style: "1",
+        locale: "en",
+        toolbar_bg: "#0f172a",
+        enable_publishing: false,
+        hide_top_toolbar: false,
+        hide_legend: false,
+        save_image: false,
+        container_id: "tvChartContainer"
+      });
+    }
 
     function switchTab(tab) {
       activeTab = tab;
       const btcBtn = document.getElementById("tabBtnBTC");
       const goldBtn = document.getElementById("tabBtnGOLD");
       if (tab === "BTC") {
-        btcBtn.className = "px-3 py-1.5 rounded-lg text-[11px] font-extrabold tracking-wider bg-sky-500 text-slate-950 transition shadow";
-        goldBtn.className = "px-3 py-1.5 rounded-lg text-[11px] font-extrabold tracking-wider text-slate-400 hover:text-amber-300 transition";
-        document.getElementById("chartTitle").textContent = "BTCUSDT 4H Live Chart";
+        if (btcBtn) btcBtn.className = "px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold tracking-wider bg-sky-500 text-slate-950 transition shadow";
+        if (goldBtn) goldBtn.className = "px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold tracking-wider text-slate-400 hover:text-amber-300 transition";
+        document.getElementById("chartTitle").textContent = "BTCUSDT 4H Live Chart (TradingView)";
         document.getElementById("radarTitle").textContent = "Setup Radar (BTC 4H)";
         document.getElementById("radarMetricLabel").textContent = "Volume Surge";
         document.getElementById("newsTitle").textContent = "Live BTC News Sentiment";
       } else {
-        goldBtn.className = "px-3 py-1.5 rounded-lg text-[11px] font-extrabold tracking-wider bg-amber-400 text-slate-950 transition shadow";
-        btcBtn.className = "px-3 py-1.5 rounded-lg text-[11px] font-extrabold tracking-wider text-slate-400 hover:text-sky-300 transition";
-        document.getElementById("chartTitle").textContent = "PAXGUSDT (GOLD) 1H Live Chart";
+        if (goldBtn) goldBtn.className = "px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold tracking-wider bg-amber-400 text-slate-950 transition shadow";
+        if (btcBtn) btcBtn.className = "px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold tracking-wider text-slate-400 hover:text-sky-300 transition";
+        document.getElementById("chartTitle").textContent = "PAXGUSDT (GOLD) 1H Live Chart (TradingView)";
         document.getElementById("radarTitle").textContent = "Setup Radar (GOLD 1H)";
         document.getElementById("radarMetricLabel").textContent = "TP / SL Targets";
         document.getElementById("newsTitle").textContent = "Live GOLD News Sentiment";
       }
       renderActiveTabDetails();
-      fetchLiveChart();
+      loadTradingViewChart(tab);
     }
 
     function renderActiveTabDetails() {
@@ -389,12 +409,7 @@
         const url = activeTab === "BTC" ? BINANCE_KLINES : BINANCE_GOLD_KLINES;
         const res = await fetch(url);
         const data = await res.json();
-        const labels = data.map(k => {
-          const d = new Date(k[0]);
-          return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:00`;
-        });
-        const prices = data.map(k => parseFloat(k[4]));
-        const lastP = prices[prices.length - 1];
+        const lastP = parseFloat(data[data.length - 1][4]);
         if (activeTab === "BTC") {
           currentPrice = lastP;
           document.getElementById("livePrice").textContent =
@@ -405,46 +420,8 @@
             "$" + currentGoldPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
         updateVirtualUI();
-
-        const strokeColor = activeTab === "BTC" ? "#38bdf8" : "#fbbf24";
-        const fillColor = activeTab === "BTC" ? "rgba(56, 189, 248, 0.14)" : "rgba(251, 191, 36, 0.14)";
-        const ctx = document.getElementById("btcChart").getContext("2d");
-        if (!chartInstance) {
-          chartInstance = new Chart(ctx, {
-            type: "line",
-            data: {
-              labels,
-              datasets: [{
-                label: activeTab === "BTC" ? "BTCUSDT" : "PAXGUSDT",
-                data: prices,
-                borderColor: strokeColor,
-                backgroundColor: fillColor,
-                borderWidth: 2.5,
-                fill: true,
-                tension: 0.3,
-                pointRadius: 0
-              }]
-            },
-            options: {
-              responsive: true,
-              maintainAspectRatio: false,
-              plugins: { legend: { display: false } },
-              scales: {
-                x: { ticks: { color: "#64748b", maxTicksLimit: 6 }, grid: { color: "rgba(148,163,184,0.08)" } },
-                y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } }
-              }
-            }
-          });
-        } else {
-          chartInstance.data.labels = labels;
-          chartInstance.data.datasets[0].label = activeTab === "BTC" ? "BTCUSDT" : "PAXGUSDT";
-          chartInstance.data.datasets[0].borderColor = strokeColor;
-          chartInstance.data.datasets[0].backgroundColor = fillColor;
-          chartInstance.data.datasets[0].data = prices;
-          chartInstance.update();
-        }
       } catch (e) {
-        console.error("Chart fetch error:", e);
+        console.error("Price fetch error:", e);
       }
     }
 
@@ -513,6 +490,7 @@
 
     window.onload = () => {
       updateVirtualUI();
+      loadTradingViewChart("BTC");
       tick();
       setInterval(tick, 10000);
     };
