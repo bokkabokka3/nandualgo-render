@@ -12,7 +12,8 @@ MAX_LEGS, RISK_PER_LEG = 4, 0.012
 
 def fetch_klines(limit=320):
     qs = urllib.parse.urlencode({"symbol": SYMBOL, "interval": INTERVAL, "limit": limit})
-    req = urllib.request.Request(f"https://api.binance.com/api/v3/klines?{qs}", headers={"User-Agent": "Mozilla/5.0"})
+    # Binance Vision API works from US servers without 451 region block
+    req = urllib.request.Request(f"https://data-api.binance.vision/api/v3/klines?{qs}", headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=20) as r:
         data = json.loads(r.read().decode())
     return [{"t": int(x[0]), "o": float(x[1]), "h": float(x[2]), "l": float(x[3]), "c": float(x[4]), "v": float(x[5])} for x in data]
