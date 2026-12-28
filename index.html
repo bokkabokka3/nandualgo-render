@@ -54,9 +54,9 @@
           </div>
           <div class="min-w-0">
             <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-white truncate">Nandu Algo</h1>
-            <p class="text-[11px] sm:text-xs text-slate-400 flex items-center gap-1.5 truncate">
+            <p class="text-[11px] sm:text-xs text-slate-400 flex items-center gap-1.5 whitespace-nowrap">
               <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot shrink-0"></span>
-              Live Sync • BTC (4H) &amp; GOLD (1H)
+              <span id="headerSyncLabel">BTC • 4 hours</span>
             </p>
           </div>
         </div>
@@ -252,6 +252,8 @@
       if (tab === "BTC") {
         if (btcBtn) btcBtn.className = "px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold tracking-wider bg-sky-500 text-slate-950 transition shadow";
         if (goldBtn) goldBtn.className = "px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold tracking-wider text-slate-400 hover:text-amber-300 transition";
+        const syncEl = document.getElementById("headerSyncLabel");
+        if (syncEl) syncEl.textContent = "BTC • 4 hours";
         document.getElementById("chartTitle").textContent = "BTCUSDT 4H Live Chart (TradingView)";
         document.getElementById("radarTitle").textContent = "Setup Radar (BTC 4H)";
         document.getElementById("radarMetricLabel").textContent = "Volume Surge";
@@ -259,6 +261,8 @@
       } else {
         if (goldBtn) goldBtn.className = "px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold tracking-wider bg-amber-400 text-slate-950 transition shadow";
         if (btcBtn) btcBtn.className = "px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold tracking-wider text-slate-400 hover:text-sky-300 transition";
+        const syncEl = document.getElementById("headerSyncLabel");
+        if (syncEl) syncEl.textContent = "GOLD • 1 hour";
         document.getElementById("chartTitle").textContent = "PAXGUSDT (GOLD) 1H Live Chart (TradingView)";
         document.getElementById("radarTitle").textContent = "Setup Radar (GOLD 1H)";
         document.getElementById("radarMetricLabel").textContent = "TP / SL Targets";
