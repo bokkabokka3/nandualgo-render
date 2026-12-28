@@ -366,6 +366,23 @@ def sync_once():
 
 class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self):
+        # Serve index.html dashboard directly on the Render URL
+        if self.path in ("/", "/index.html") and os.path.exists("index.html"):
+            with open("index.html", "rb") as f:
+                content = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(content)
+            return
+        if self.path == "/avatar.jpg" and os.path.exists("avatar.jpg"):
+            with open("avatar.jpg", "rb") as f:
+                content = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.end_headers()
+            self.wfile.write(content)
+            return
         self.send_response(200)
         self.send_header("Content-Type", "text/plain")
         self.end_headers()
@@ -376,7 +393,7 @@ class HealthHandler(BaseHTTPRequestHandler):
 def run_server():
     port = int(os.getenv("PORT", "10000"))
     server = HTTPServer(("0.0.0.0", port), HealthHandler)
-    print(f"Health server listening on port {port}", flush=True)
+    print(f"Dashboard & health server listening on port {port}", flush=True)
     server.serve_forever()
 
 if __name__ == "__main__":
