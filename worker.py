@@ -360,7 +360,19 @@ def worker_loop():
 class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
-            html_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            if self.path.startswith("/avatar.jpg"):
+                img_path = os.path.join(base_dir, "avatar.jpg")
+                if os.path.exists(img_path):
+                    with open(img_path, "rb") as f:
+                        content = f.read()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/jpeg")
+                    self.end_headers()
+                    self.wfile.write(content)
+                    return
+
+            html_path = os.path.join(base_dir, "index.html")
             if os.path.exists(html_path):
                 with open(html_path, "rb") as f:
                     content = f.read()
