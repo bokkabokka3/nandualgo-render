@@ -93,8 +93,9 @@
         <div class="space-y-3">
           <div class="flex items-center justify-between">
             <h2 class="text-sm sm:text-base font-bold text-white">Virtual Trading Board</h2>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/30">PAPER</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">AUTO BOT ON</span>
           </div>
+          <p id="autoActionText" class="text-[11px] text-slate-400 truncate">Auto Bot: Waiting for BUY/SELL signal...</p>
 
           <div class="rounded-xl p-3 bg-slate-900/80 border border-slate-800 space-y-1">
             <div class="text-[11px] text-slate-400">VIRTUAL BALANCE</div>
@@ -196,18 +197,29 @@
   <script>
     const FIREBASE_SCANNER = "https://nandu-algo-default-rtdb.firebaseio.com/scanner/BTCUSDT_4h.json";
     const FIREBASE_NEWS = "https://nandu-algo-default-rtdb.firebaseio.com/news/latest.json";
+    const FIREBASE_PAPER = "https://nandu-algo-default-rtdb.firebaseio.com/paper_trade/state.json";
     const BINANCE_KLINES = "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=4h&limit=40";
+    async function fetchPaperState() {
+      try {
+        const res = await fetch(FIREBASE_PAPER);
+        const s = await res.json();
+        if (!s) return;
+        if (typeof s.balance === "number") virtualBalance = s.balance;
+        position = s.position || null;
+        if (s.last_action) {
+          document.getElementById("autoActionText").textContent = "Auto Bot: " + s.last_action;
+        }
+        updateVirtualUI();
+      } catch (e) {
+        console.error("Paper state sync error:", e);
+      }
+    }
 
-    let currentPrice = 0;
-    let virtualBalance = 10000;
-    let position = null;
-    let chartInstance = null;
-
-    function showToast(msg) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.classList.remove("hidden");
-      setTimeout(() => el.classList.add("hidden"), 2500);
+    async function tick() {
+      await fetchLiveChart();
+      await fetchFirebaseData();
+      await fetchNewsSentiment();
+      await fetchPaperState();
     }
 
     function updateVirtualUI() {
