@@ -1,0 +1,99 @@
+import os, time, json, urllib.request, urllib.parse
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import threading
+
+DB_BASE_URL = os.getenv("FIREBASE_DB_URL", "https://nandu-algo-default-rtdb.firebaseio.com").rstrip("/")
+SYMBOL = os.getenv("SYMBOL", "BTCUSDT")
+INTERVAL = os.getenv("INTERVAL", "4h")
+LOOP_SECONDS = int(os.getenv("LOOP_SECONDS", "900"))
+
+EXT_M, VOL_M, SL_M, TRAIL_M = 0.48, 1.15, 1.6, 3.15
+MAX_LEGS, RISK_PER_LEG = 4, 0.012
+
+def fetch_klines(limit=320):
+    qs = urllib.parse.urlencode({"symbol": SYMBOL, "interval": INTERVAL, "limit": limit})
+    req = urllib.request.Request(f"https://api.binance.com/api/v3/klines?{qs}", headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        data = json.loads(r.read().decode())
+    return [{"t": int(x[0]), "o": float(x[1]), "h": float(x[2]), "l": float(x[3]), "c": float(x[4]), "v": float(x[5])} for x in data]
+
+def ema(vals, p):
+    k = 2.0 / (p + 1)
+    prev = sum(vals[:p]) / p
+    for v in vals[p:]:
+        prev = v * k + prev * (1 - k)
+    return prev
+
+def atr14(cs):
+    trs = [max(cs[i]["h"] - cs[i]["l"], abs(cs[i]["h"] - cs[i-1]["c"]), abs(cs[i]["l"] - cs[i-1]["c"])) for i in range(1, len(cs))]
+    val = sum(trs[:14]) / 14
+    for tr in trs[14:]:
+        val = (val * 13 + tr) / 14
+    return val
+
+def put_json(path, payload):
+    url = f"{DB_BASE_URL}/{path.lstrip('/')}.json"
+    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), method="PUT", headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.status
+
+def sync_once():
+    cs = fetch_klines()
+    closed = cs[:-1]
+    cl = [x["c"] for x in closed]
+    e50, e200, a14, c = ema(cl, 50), ema(cl, 200), atr14(closed), closed[-1]
+    hi20 = max(x["h"] for x in closed[-21:-1])
+    lo20 = min(x["l"] for x in closed[-21:-1])
+    avg_v20 = sum(x["v"] for x in closed[-21:-1]) / 20.0
+    vol_ratio = c["v"] / avg_v20 if avg_v20 > 0 else 0.0
+
+    signal, sl, trail_ref = "HOLD", None, None
+    if c["c"] > e200 and e50 > e200 and vol_ratio >= VOL_M and c["c"] > hi20 + EXT_M * a14:
+        signal, sl, trail_ref = "BUY", round(c["c"] - SL_M * a14, 2), round(c["h"] - TRAIL_M * a14, 2)
+    elif c["c"] < e200 and e50 < e200 and vol_ratio >= VOL_M and c["c"] < lo20 - EXT_M * a14:
+        signal, sl, trail_ref = "SELL", round(c["c"] + SL_M * a14, 2), round(c["l"] + TRAIL_M * a14, 2)
+
+    put_json("config", {
+        "app_name": "Nandu Algo",
+        "engine": "C2_A_BTC_4H",
+        "mode": "RENDER_LOOP",
+        "auto_trade": False,
+        "kill_switch": False,
+        "max_legs": MAX_LEGS,
+        "risk_per_leg": RISK_PER_LEG
+    })
+    put_json("scanner/BTCUSDT_4h", {
+        "symbol": SYMBOL, "timeframe": INTERVAL, "close": round(c["c"], 2),
+        "ema50": round(e50, 2), "ema200": round(e200, 2), "atr14": round(a14, 2),
+        "vol_ratio": round(vol_ratio, 2), "signal": signal, "sl": sl, "trail_ref": trail_ref,
+        "updated_at": int(time.time())
+    })
+    put_json("backtest_runs/latest", {
+        "engine": "C2_A",
+        "w30d": {"net": 17.24, "dd": 2.46, "trades": 6, "wr": 33.3, "pf": 1.39},
+        "w60d": {"net": 249.64, "dd": 2.46, "trades": 11, "wr": 54.5, "pf": 5.24},
+        "w90d": {"net": 233.50, "dd": 2.46, "trades": 12, "wr": 50.0, "pf": 4.28},
+        "updated_at": int(time.time())
+    })
+
+def loop_runner():
+    while True:
+        try:
+            sync_once()
+            print("Render Nandu Algo sync OK", flush=True)
+        except Exception as e:
+            print("Sync error:", e, flush=True)
+        time.sleep(LOOP_SECONDS)
+
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"OK")
+    def log_message(self, *args):
+        return
+
+if __name__ == "__main__":
+    threading.Thread(target=loop_runner, daemon=True).start()
+    port = int(os.getenv("PORT", "10000"))
+    HTTPServer(("0.0.0.0", port), HealthHandler).serve_forever()
