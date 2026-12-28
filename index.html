@@ -400,8 +400,22 @@
         document.getElementById("newsCount").textContent = d.count ?? "--";
         document.getElementById("bullScore").textContent = d.bull ?? 0;
         document.getElementById("bearScore").textContent = d.bear ?? 0;
-        // Prefer Telugu translated headline if available, else fallback to English
-        document.getElementById("newsHeadline").textContent = d.headline_te || d.headline || "BTC మార్కెట్ వార్తలు అప్‌డేట్ అయ్యాయి";
+
+        let text = d.headline_te || d.headline || "BTC మార్కెట్ వార్తలు అప్‌డేట్ అయ్యాయి";
+        // If headline is still in English (no Telugu characters), translate directly in browser
+        if (!/[\u0C00-\u0C7F]/.test(text) && d.headline) {
+          try {
+            const trUrl = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=te&dt=t&q=" + encodeURIComponent(d.headline);
+            const trRes = await fetch(trUrl);
+            const trData = await trRes.json();
+            if (Array.isArray(trData) && Array.isArray(trData[0])) {
+              text = trData[0].map(p => p[0] || "").join("").trim() || text;
+            }
+          } catch (trErr) {
+            console.error("Browser translate error:", trErr);
+          }
+        }
+        document.getElementById("newsHeadline").textContent = text;
       } catch (e) {
         console.error("News sync error:", e);
       }
