@@ -1,3 +1,25 @@
+import os, time, json, urllib.request, urllib.parse
+import xml.etree.ElementTree as ET
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import threading
+
+DB_BASE_URL = os.getenv("FIREBASE_DB_URL", "https://nandu-algo-default-rtdb.firebaseio.com").rstrip("/")
+SYMBOL = os.getenv("SYMBOL", "BTCUSDT")
+INTERVAL = os.getenv("INTERVAL", "4h")
+LOOP_SECONDS = int(os.getenv("LOOP_SECONDS", "900"))
+
+EXT_M, VOL_M, SL_M, TRAIL_M = 0.48, 1.15, 1.6, 3.15
+MAX_LEGS, RISK_PER_LEG = 4, 0.012
+AUTO_TRADE = True
+
+def fetch_klines(limit=320):
+    qs = urllib.parse.urlencode({"symbol": SYMBOL, "interval": INTERVAL, "limit": limit})
+    # Binance Vision API works from US servers without 451 region block
+    req = urllib.request.Request(f"https://data-api.binance.vision/api/v3/klines?{qs}", headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        data = json.loads(r.read().decode())
+    return [{"t": int(x[0]), "o": float(x[1]), "h": float(x[2]), "l": float(x[3]), "c": float(x[4]), "v": float(x[5])} for x in data]
+
 def translate_to_telugu(text):
     if not text:
         return ""
