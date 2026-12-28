@@ -199,6 +199,20 @@
     const FIREBASE_NEWS = "https://nandu-algo-default-rtdb.firebaseio.com/news/latest.json";
     const FIREBASE_PAPER = "https://nandu-algo-default-rtdb.firebaseio.com/paper_trade/state.json";
     const BINANCE_KLINES = "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=4h&limit=40";
+
+    let virtualBalance = 10000.0;
+    let position = null;
+    let currentPrice = 0;
+    let chartInstance = null;
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      if (!t) return;
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      setTimeout(() => t.classList.add("hidden"), 3000);
+    }
+
     async function fetchPaperState() {
       try {
         const res = await fetch(FIREBASE_PAPER);
@@ -213,13 +227,6 @@
       } catch (e) {
         console.error("Paper state sync error:", e);
       }
-    }
-
-    async function tick() {
-      await fetchLiveChart();
-      await fetchFirebaseData();
-      await fetchNewsSentiment();
-      await fetchPaperState();
     }
 
     function updateVirtualUI() {
@@ -383,6 +390,7 @@
       await fetchLiveChart();
       await fetchFirebaseData();
       await fetchNewsSentiment();
+      await fetchPaperState();
     }
 
     window.onload = () => {
