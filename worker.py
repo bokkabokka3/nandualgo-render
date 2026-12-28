@@ -88,9 +88,18 @@ def loop_runner():
 
 class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self):
-        self.send_response(200)
-        self.end_headers()
-        self.wfile.write(b"OK")
+        if os.path.exists("index.html"):
+            with open("index.html", "rb") as f:
+                content = f.read()
+            self.send_response(200)
+            self.send_header("Content-type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(content)
+        else:
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"OK - index.html not found")
+
     def log_message(self, *args):
         return
 
