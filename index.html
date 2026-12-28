@@ -162,8 +162,8 @@
         </div>
         <div class="flex-1 space-y-1.5 min-w-0">
           <div class="flex items-center justify-between gap-2">
-            <h2 id="radarTitle" class="text-sm sm:text-base font-bold text-white truncate">Setup Radar (BTC 4H)</h2>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">SCANNING</span>
+            <h2 id="radarTitle" class="text-xs sm:text-base font-bold text-white whitespace-nowrap">Setup Radar (BTC 4H)</h2>
+            <span class="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">SCANNING</span>
           </div>
           <div class="text-xs text-slate-300 flex justify-between">
             <span class="text-slate-400">Trend (EMA)</span>
@@ -283,7 +283,20 @@
         document.getElementById("newsCount").textContent = news.count ?? "--";
         document.getElementById("bullScore").textContent = news.bull ?? 0;
         document.getElementById("bearScore").textContent = news.bear ?? 0;
-        document.getElementById("newsHeadline").textContent = news.headline_te || news.headline || "Latest news synced.";
+        const rawText = news.headline_te || news.headline || "Latest news synced.";
+        const teEl = document.getElementById("newsHeadline");
+        if (/[\u0C00-\u0C7F]/.test(rawText)) {
+          teEl.textContent = rawText;
+        } else {
+          teEl.textContent = rawText;
+          fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=te&dt=t&q=${encodeURIComponent(rawText.split(" - ")[0])}`)
+            .then(r => r.json())
+            .then(d => {
+              const te = (d && d[0]) ? d[0].map(p => p[0]).join("") : "";
+              if (te && /[\u0C00-\u0C7F]/.test(te)) teEl.textContent = te;
+            })
+            .catch(() => {});
+        }
       }
     }
 
