@@ -20,20 +20,21 @@ GOLD_SYMBOL = "PAXGUSDT"
 GOLD_INTERVAL = "1h"
 
 SCAN_INTERVAL_SEC = int(os.getenv("SCAN_INTERVAL_SEC", "60"))
+NEWS_INTERVAL_SEC = int(os.getenv("NEWS_INTERVAL_SEC", "1800"))
+ENABLE_NEWS_TRANSLATE = os.getenv("ENABLE_NEWS_TRANSLATE", "true").lower() in ("1", "true", "yes")
+
 MAX_SLOTS = 2
 BOT_BUDGET_USD = float(os.getenv("BOT_BUDGET_USD", "500.0"))
 SLOT_BUDGET_USD = BOT_BUDGET_USD / MAX_SLOTS
 FEE_RATE = float(os.getenv("FEE_RATE", "0.0006"))
 DRY_RUN = os.getenv("DRY_RUN", "true").lower() in ("1", "true", "yes")
 
-# Slot rotation rules (when both $250 slots are occupied)
 MAX_HOLD_BARS_BTC = int(os.getenv("MAX_HOLD_BARS_BTC", "18"))
 MAX_HOLD_BARS_GOLD = int(os.getenv("MAX_HOLD_BARS_GOLD", "48"))
 MIN_BARS_BEFORE_LOSS_SWAP = int(os.getenv("MIN_BARS_BEFORE_LOSS_SWAP", "4"))
 SWAP_LOSS_PCT = float(os.getenv("SWAP_LOSS_PCT", "-2.5"))
 SWAP_SCORE_MARGIN = float(os.getenv("SWAP_SCORE_MARGIN", "0.15"))
 
-# Protective streak pause
 MAX_CONSECUTIVE_LOSSES = int(os.getenv("MAX_CONSECUTIVE_LOSSES", "3"))
 PAUSE_SECONDS = int(os.getenv("PAUSE_SECONDS", "43200"))
 
@@ -48,11 +49,15 @@ BEAR_WORDS = [
     "down", "fear", "risk", "loss", "fraud", "scam", "liquidation", "warning"
 ]
 
+_TRANSLATE_CACHE = {}
+_TRANSLATE_COOLDOWN_UNTIL = {"google": 0, "mymemory": 0}
+_LAST_NEWS_TS = 0
+
 # ==============================================================================
 # 2. HTTP & FIREBASE HELPERS
 # ==============================================================================
 def fetch_json(url, timeout=15):
-    req = urllib.request.Request(url, headers={"User-Agent": "NanduAlgoRender/3.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "NanduAlgoRender/3.1"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -70,7 +75,7 @@ def firebase_put(path, data):
             f"{FIREBASE_BASE}/{path}.json",
             data=body,
             method="PUT",
-            headers={"Content-Type": "application/json", "User-Agent": "NanduAlgoRender/3.0"}
+            headers={"Content-Type": "application/json", "User-Agent": "NanduAlgoRender/3.1"}
         )
         with urllib.request.urlopen(req, timeout=15) as resp:
             return resp.status
@@ -301,7 +306,6 @@ def update_paper_bot(btc, gold):
     prices = {BTC_SYMBOL: btc["close"], GOLD_SYMBOL: gold["close"]}
     atrs = {BTC_SYMBOL: btc["atr14"], GOLD_SYMBOL: gold["atr14"]}
 
-    # 1. Update bars_held, dynamic trail (BTC), and check SL/TP exits
     remaining = []
     for p in positions:
         sym = p.get("symbol", BTC_SYMBOL)
@@ -338,7 +342,6 @@ def update_paper_bot(btc, gold):
             remaining.append(p)
     positions = remaining
 
-    # 2. Respect streak pause for new entries/swaps
     if now < paused_until:
         firebase_put("paper_trade/state", {
             "budget_usd": BOT_BUDGET_USD,
@@ -352,7 +355,6 @@ def update_paper_bot(btc, gold):
         })
         return
 
-    # 3. Scan signals sorted by score
     candidates = [d for d in (btc, gold) if d.get("signal") in ("BUY", "SELL")]
     candidates.sort(key=lambda x: float(x.get("score", 1.0)), reverse=True)
 
@@ -431,36 +433,48 @@ def update_paper_bot(btc, gold):
     })
 
 # ==============================================================================
-# 6. TELUGU TRANSLATION & LIVE NEWS SENTIMENT
+# 6. TELUGU TRANSLATION (CACHED + COOLDOWN) & LIVE NEWS SENTIMENT
 # ==============================================================================
 def translate_to_telugu(text):
     if not text:
         return ""
     clean_text = text.split(" - ")[0].strip() if " - " in text else text.strip()
+    if not ENABLE_NEWS_TRANSLATE:
+        return clean_text
+    if clean_text in _TRANSLATE_CACHE:
+        return _TRANSLATE_CACHE[clean_text]
 
-    try:
-        q = urllib.parse.quote(clean_text)
-        url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=te&dt=t&q={q}"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=10) as r:
-            res = json.loads(r.read().decode("utf-8"))
-        translated = "".join(part[0] for part in res[0] if part and part[0])
-        if translated.strip() and translated.strip() != clean_text:
-            return translated.strip()
-    except Exception as e:
-        print("Google Translate error:", e, flush=True)
+    now = int(time.time())
 
-    try:
-        q = urllib.parse.quote(clean_text)
-        url = f"https://api.mymemory.translated.net/get?q={q}&langpair=en|te"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=10) as r:
-            res = json.loads(r.read().decode("utf-8"))
-        translated = res.get("responseData", {}).get("translatedText", "")
-        if translated.strip():
-            return translated.strip()
-    except Exception as e:
-        print("MyMemory Translate error:", e, flush=True)
+    if now >= _TRANSLATE_COOLDOWN_UNTIL["google"]:
+        try:
+            q = urllib.parse.quote(clean_text)
+            url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=te&dt=t&q={q}"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                res = json.loads(r.read().decode("utf-8"))
+            translated = "".join(part[0] for part in res[0] if part and part[0]).strip()
+            if translated and translated != clean_text:
+                _TRANSLATE_CACHE[clean_text] = translated
+                return translated
+        except Exception as e:
+            if "429" in str(e):
+                _TRANSLATE_COOLDOWN_UNTIL["google"] = now + 1800
+
+    if now >= _TRANSLATE_COOLDOWN_UNTIL["mymemory"]:
+        try:
+            q = urllib.parse.quote(clean_text)
+            url = f"https://api.mymemory.translated.net/get?q={q}&langpair=en|te"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                res = json.loads(r.read().decode("utf-8"))
+            translated = res.get("responseData", {}).get("translatedText", "").strip()
+            if translated:
+                _TRANSLATE_CACHE[clean_text] = translated
+                return translated
+        except Exception as e:
+            if "429" in str(e):
+                _TRANSLATE_COOLDOWN_UNTIL["mymemory"] = now + 1800
 
     return clean_text
 
@@ -503,13 +517,17 @@ def fetch_rss_sentiment(rss_url, fb_path):
 # 7. MAIN WORKER LOOP & RENDER HTTP SERVER
 # ==============================================================================
 def worker_loop():
+    global _LAST_NEWS_TS
     while True:
         try:
             btc = analyze_btc()
             gold = analyze_gold()
             update_paper_bot(btc, gold)
-            fetch_rss_sentiment("https://cointelegraph.com/rss/tag/bitcoin", "news/latest")
-            fetch_rss_sentiment("https://news.google.com/rss/search?q=gold+price+XAUUSD&hl=en-US&gl=US&ceid=US:en", "news/gold")
+            now = time.time()
+            if now - _LAST_NEWS_TS >= NEWS_INTERVAL_SEC:
+                fetch_rss_sentiment("https://cointelegraph.com/rss/tag/bitcoin", "news/latest")
+                fetch_rss_sentiment("https://news.google.com/rss/search?q=gold+price+XAUUSD&hl=en-US&gl=US&ceid=US:en", "news/gold")
+                _LAST_NEWS_TS = now
             print(f"[SYNC OK] BTC:${btc['close']} ({btc['signal']}) | GOLD:${gold['close']} ({gold['signal']})", flush=True)
         except Exception as e:
             print(f"[LOOP ERROR] {e}", flush=True)
