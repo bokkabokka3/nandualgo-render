@@ -10,8 +10,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 # ==============================================================================
 # 1. CONFIGURATION
 # ==============================================================================
-FIREBASE_BASE = "https://nandu-algo-default-rtdb.firebaseio.com"
-BINANCE_BASE = "https://data-api.binance.vision/api/v3/klines"
+FIREBASE_BASE = os.getenv("FIREBASE_BASE", "https://nandu-algo-default-rtdb.firebaseio.com").rstrip("/")
+BINANCE_BASE = os.getenv("BINANCE_BASE", "https://data-api.binance.vision/api/v3/klines")
 
 BTC_SYMBOL = "BTCUSDT"
 BTC_INTERVAL = "4h"
@@ -19,9 +19,23 @@ BTC_INTERVAL = "4h"
 GOLD_SYMBOL = "PAXGUSDT"
 GOLD_INTERVAL = "1h"
 
-SCAN_INTERVAL_SEC = 60  # Run full scan every 60 seconds
+SCAN_INTERVAL_SEC = int(os.getenv("SCAN_INTERVAL_SEC", "60"))
 MAX_SLOTS = 2
-INITIAL_BALANCE = 10000.0
+BOT_BUDGET_USD = float(os.getenv("BOT_BUDGET_USD", "500.0"))
+SLOT_BUDGET_USD = BOT_BUDGET_USD / MAX_SLOTS
+FEE_RATE = float(os.getenv("FEE_RATE", "0.0006"))
+DRY_RUN = os.getenv("DRY_RUN", "true").lower() in ("1", "true", "yes")
+
+# Slot rotation rules (when both $250 slots are occupied)
+MAX_HOLD_BARS_BTC = int(os.getenv("MAX_HOLD_BARS_BTC", "18"))
+MAX_HOLD_BARS_GOLD = int(os.getenv("MAX_HOLD_BARS_GOLD", "48"))
+MIN_BARS_BEFORE_LOSS_SWAP = int(os.getenv("MIN_BARS_BEFORE_LOSS_SWAP", "4"))
+SWAP_LOSS_PCT = float(os.getenv("SWAP_LOSS_PCT", "-2.5"))
+SWAP_SCORE_MARGIN = float(os.getenv("SWAP_SCORE_MARGIN", "0.15"))
+
+# Protective streak pause
+MAX_CONSECUTIVE_LOSSES = int(os.getenv("MAX_CONSECUTIVE_LOSSES", "3"))
+PAUSE_SECONDS = int(os.getenv("PAUSE_SECONDS", "43200"))
 
 BULL_WORDS = [
     "surge", "rally", "bull", "bullish", "soar", "jump", "gain", "high",
@@ -38,7 +52,7 @@ BEAR_WORDS = [
 # 2. HTTP & FIREBASE HELPERS
 # ==============================================================================
 def fetch_json(url, timeout=15):
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "NanduAlgoRender/3.0"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -56,7 +70,7 @@ def firebase_put(path, data):
             f"{FIREBASE_BASE}/{path}.json",
             data=body,
             method="PUT",
-            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"}
+            headers={"Content-Type": "application/json", "User-Agent": "NanduAlgoRender/3.0"}
         )
         with urllib.request.urlopen(req, timeout=15) as resp:
             return resp.status
@@ -67,7 +81,7 @@ def firebase_put(path, data):
 # ==============================================================================
 # 3. TECHNICAL INDICATORS
 # ==============================================================================
-def fetch_klines(symbol, interval, limit=250):
+def fetch_klines(symbol, interval, limit=600):
     url = f"{BINANCE_BASE}?symbol={symbol}&interval={interval}&limit={limit}"
     raw = fetch_json(url, timeout=20)
     return [
@@ -110,164 +124,310 @@ def atr_series(candles, period=14):
     return out
 
 # ==============================================================================
-# 4. ENGINE 1 (BTC 4H - C2_A) & ENGINE 2 (GOLD 1H - EMA 21/50 + EMA 200)
+# 4. ENGINE 1 (BTC 4H - run_b9 Trail 3.5) & ENGINE 2 (GOLD 1H - EMA 21/50+200)
 # ==============================================================================
+def run_b9_audit_score(candles_4h, ext_mult=0.45, sl_mult=1.6, trail_mult=3.5, lb=20):
+    if len(candles_4h) < max(220, lb + 10):
+        return 1000.0, 0.0
+    closes = [c["c"] for c in candles_4h]
+    e50 = ema_series(closes, 50)
+    e200 = ema_series(closes, 200)
+    a14 = atr_series(candles_4h, 14)
+
+    eq = 1000.0
+    peak = eq
+    max_dd = 0.0
+    pos = None
+
+    for i in range(max(205, lb), len(candles_4h) - 1):
+        c = candles_4h[i]
+        if pos is not None:
+            exit_p = None
+            if pos["side"] == "BUY":
+                pos["best"] = max(pos["best"], c["h"])
+                dyn_sl = max(pos["sl"], pos["best"] - trail_mult * pos["atr"])
+                if c["l"] <= dyn_sl:
+                    exit_p = dyn_sl
+            else:
+                pos["best"] = min(pos["best"], c["l"])
+                dyn_sl = min(pos["sl"], pos["best"] + trail_mult * pos["atr"])
+                if c["h"] >= dyn_sl:
+                    exit_p = dyn_sl
+            if exit_p is not None:
+                gross = (exit_p - pos["en"]) * pos["qty"] if pos["side"] == "BUY" else (pos["en"] - exit_p) * pos["qty"]
+                fees = (pos["en"] + exit_p) * FEE_RATE * pos["qty"]
+                eq += gross - fees
+                peak = max(peak, eq)
+                if peak > 0:
+                    max_dd = max(max_dd, (peak - eq) / peak)
+                pos = None
+                continue
+
+        if None in (e50[i], e200[i], a14[i]) or a14[i] <= 0:
+            continue
+        hi_lb = max(x["h"] for x in candles_4h[i - lb : i])
+        lo_lb = min(x["l"] for x in candles_4h[i - lb : i])
+        rng = max(1e-9, hi_lb - lo_lb)
+        nxt = candles_4h[i + 1]
+
+        if e50[i] > e200[i] and (c["c"] - lo_lb) / rng >= ext_mult and c["c"] > c["o"]:
+            en = nxt["o"] * (1.0 + FEE_RATE * 0.25)
+            rd = sl_mult * a14[i]
+            pos = {"side": "BUY", "en": en, "sl": en - rd, "atr": a14[i], "best": nxt["h"], "qty": (eq * 0.010) / rd}
+        elif e50[i] < e200[i] and (hi_lb - c["c"]) / rng >= ext_mult and c["c"] < c["o"]:
+            en = nxt["o"] * (1.0 - FEE_RATE * 0.25)
+            rd = sl_mult * a14[i]
+            pos = {"side": "SELL", "en": en, "sl": en + rd, "atr": a14[i], "best": nxt["l"], "qty": (eq * 0.010) / rd}
+
+    return eq, max_dd
+
 def analyze_btc():
-    cs = fetch_klines(BTC_SYMBOL, BTC_INTERVAL, limit=250)
+    cs = fetch_klines(BTC_SYMBOL, BTC_INTERVAL, limit=600)
     closes = [x["c"] for x in cs]
-    vols = [x["v"] for x in cs]
     e50 = ema_series(closes, 50)
     e200 = ema_series(closes, 200)
     atrs = atr_series(cs, 14)
 
-    i = len(cs) - 2  # Last closed candle
+    lb = 20
+    i = len(cs) - 2
     c = cs[i]
-    avg_vol = sum(vols[i - 20 : i]) / 20.0 if i >= 20 else 1.0
-    vol_ratio = c["v"] / avg_vol if avg_vol > 0 else 1.0
+    atr_val = atrs[i] or 0.0
 
-    prev_high = max(x["h"] for x in cs[i - 20 : i])
-    prev_low = min(x["l"] for x in cs[i - 20 : i])
+    hi_lb = max(x["h"] for x in cs[i - lb : i])
+    lo_lb = min(x["l"] for x in cs[i - lb : i])
+    rng = max(1e-9, hi_lb - lo_lb)
 
     signal = "HOLD"
-    if e50[i] and e200[i] and atrs[i]:
-        if c["c"] > prev_high and e50[i] > e200[i] and vol_ratio >= 1.15:
+    if e50[i] and e200[i] and atr_val > 0:
+        if e50[i] > e200[i] and (c["c"] - lo_lb) / rng >= 0.45 and c["c"] > c["o"]:
             signal = "BUY"
-        elif c["c"] < prev_low and e50[i] < e200[i] and vol_ratio >= 1.15:
+        elif e50[i] < e200[i] and (hi_lb - c["c"]) / rng >= 0.45 and c["c"] < c["o"]:
             signal = "SELL"
 
-    atr_val = atrs[i] or 0.0
-    sl = round(c["c"] - 1.8 * atr_val, 2) if signal == "BUY" else round(c["c"] + 1.8 * atr_val, 2) if signal == "SELL" else None
-    tp = round(c["c"] + 3.0 * atr_val, 2) if signal == "BUY" else round(c["c"] - 3.0 * atr_val, 2) if signal == "SELL" else None
+    entry_px = cs[-1]["c"]
+    sl = round(entry_px - 1.6 * atr_val, 2) if signal == "BUY" else round(entry_px + 1.6 * atr_val, 2) if signal == "SELL" else None
+    tp = round(entry_px + 3.5 * atr_val, 2) if signal == "BUY" else round(entry_px - 3.5 * atr_val, 2) if signal == "SELL" else None
+
+    eq_90d, dd_90d = run_b9_audit_score(cs[-540:], 0.45, 1.6, 3.5, lb)
+    score = round(max(0.5, min(3.5, 1.2 + max(0.0, (eq_90d - 1000.0) / 100.0) - min(0.5, dd_90d * 2.0))), 3)
 
     payload = {
         "symbol": BTC_SYMBOL,
         "interval": BTC_INTERVAL,
-        "close": round(cs[-1]["c"], 2),
+        "engine": "BTC_B9_4H",
+        "close": round(entry_px, 2),
         "ema50": round(e50[i] or 0.0, 2),
         "ema200": round(e200[i] or 0.0, 2),
         "atr14": round(atr_val, 2),
-        "vol_ratio": round(vol_ratio, 2),
+        "audit_eq_90d": round(eq_90d, 2),
+        "score": score,
         "signal": signal,
         "sl": sl,
         "tp": tp,
+        "trail_mult": 3.5,
+        "max_hold": MAX_HOLD_BARS_BTC,
         "updated_at": int(time.time()),
     }
     firebase_put("scanner/BTCUSDT_4h", payload)
     return payload
 
 def analyze_gold():
-    cs = fetch_klines(GOLD_SYMBOL, GOLD_INTERVAL, limit=250)
+    cs = fetch_klines(GOLD_SYMBOL, GOLD_INTERVAL, limit=600)
     closes = [x["c"] for x in cs]
     e21 = ema_series(closes, 21)
     e50 = ema_series(closes, 50)
     e200 = ema_series(closes, 200)
     atrs = atr_series(cs, 14)
 
-    i = len(cs) - 2  # Last closed candle
+    i = len(cs) - 2
     c = cs[i]
-    signal = "HOLD"
-    if e21[i] and e50[i] and e200[i] and e21[i - 1] and e50[i - 1] and atrs[i]:
-        if e21[i - 1] <= e50[i - 1] and e21[i] > e50[i] and c["c"] > e200[i]:
-            signal = "BUY"
-        elif e21[i - 1] >= e50[i - 1] and e21[i] < e50[i] and c["c"] < e200[i]:
-            signal = "SELL"
-
     atr_val = atrs[i] or 0.0
-    sl = round(c["c"] - 1.8 * atr_val, 2) if signal == "BUY" else round(c["c"] + 1.8 * atr_val, 2) if signal == "SELL" else None
-    tp = round(c["c"] + 3.0 * atr_val, 2) if signal == "BUY" else round(c["c"] - 3.0 * atr_val, 2) if signal == "SELL" else None
+
+    signal = "HOLD"
+    spread_score = 1.15
+    if e21[i] and e50[i] and e200[i] and e21[i - 1] and e50[i - 1] and atr_val > 0:
+        cross_up = e21[i - 1] <= e50[i - 1] and e21[i] > e50[i]
+        cross_dn = e21[i - 1] >= e50[i - 1] and e21[i] < e50[i]
+        if c["c"] > e200[i] and cross_up:
+            signal = "BUY"
+        elif c["c"] < e200[i] and cross_dn:
+            signal = "SELL"
+        spread_score = round(min(2.6, 1.15 + abs(e21[i] - e50[i]) / atr_val), 3)
+
+    entry_px = cs[-1]["c"]
+    sl = round(entry_px - 1.8 * atr_val, 2) if signal == "BUY" else round(entry_px + 1.8 * atr_val, 2) if signal == "SELL" else None
+    tp = round(entry_px + 3.0 * atr_val, 2) if signal == "BUY" else round(entry_px - 3.0 * atr_val, 2) if signal == "SELL" else None
 
     payload = {
         "symbol": GOLD_SYMBOL,
         "interval": GOLD_INTERVAL,
-        "close": round(cs[-1]["c"], 2),
+        "engine": "GOLD_EMA_1H",
+        "close": round(entry_px, 2),
         "ema21": round(e21[i] or 0.0, 2),
         "ema50": round(e50[i] or 0.0, 2),
         "ema200": round(e200[i] or 0.0, 2),
         "atr14": round(atr_val, 2),
+        "score": spread_score,
         "signal": signal,
         "sl": sl,
         "tp": tp,
+        "trail_mult": 0.0,
+        "max_hold": MAX_HOLD_BARS_GOLD,
         "updated_at": int(time.time()),
     }
+    firebase_put("scanner/PAXGUSDT_1h", payload)
     firebase_put("scanner/PAXGUSDT_4h", payload)
     return payload
 
 # ==============================================================================
-# 5. SMART SLOT ROTATION (AUTO PAPER BOT)
+# 5. $500 SMART SLOT ROTATION + STREAK PAUSE (AUTO PAPER BOT)
 # ==============================================================================
+def _calc_pnl_net(pos, exit_price):
+    gross = (exit_price - pos["entry"]) * pos["size"] if pos["side"] == "BUY" else (pos["entry"] - exit_price) * pos["size"]
+    fees = (pos["entry"] + exit_price) * FEE_RATE * pos["size"]
+    return gross - fees
+
 def update_paper_bot(btc, gold):
+    now = int(time.time())
     state = firebase_get("paper_trade/state") or {}
-    balance = float(state.get("balance", INITIAL_BALANCE))
+    balance = float(state.get("balance", BOT_BUDGET_USD))
     positions = state.get("positions", [])
     if not isinstance(positions, list):
         positions = []
+    streak_losses = int(state.get("consecutive_losses", 0))
+    paused_until = int(state.get("paused_until", 0))
     last_action = state.get("last_action", "Initialized")
 
     prices = {BTC_SYMBOL: btc["close"], GOLD_SYMBOL: gold["close"]}
+    atrs = {BTC_SYMBOL: btc["atr14"], GOLD_SYMBOL: gold["atr14"]}
 
-    # 1. Check SL / TP exits on open positions
+    # 1. Update bars_held, dynamic trail (BTC), and check SL/TP exits
     remaining = []
     for p in positions:
         sym = p.get("symbol", BTC_SYMBOL)
         cur = prices.get(sym, p["entry"])
         side = p["side"]
+        p["bars_held"] = int(p.get("bars_held", 0)) + 1
+
+        trail_mult = float(p.get("trail_mult", 0.0))
+        atr_val = float(atrs.get(sym, 0.0))
+        if sym == BTC_SYMBOL and trail_mult > 0 and atr_val > 0:
+            if side == "BUY":
+                p["best_price"] = max(float(p.get("best_price", p["entry"])), cur)
+                p["sl"] = max(float(p.get("sl") or 0.0), p["best_price"] - trail_mult * atr_val)
+            else:
+                p["best_price"] = min(float(p.get("best_price", p["entry"])), cur)
+                p["sl"] = min(float(p.get("sl") or float("inf")), p["best_price"] + trail_mult * atr_val)
+
         sl, tp = p.get("sl"), p.get("tp")
         hit_sl = (side == "BUY" and sl and cur <= sl) or (side == "SELL" and sl and cur >= sl)
         hit_tp = (side == "BUY" and tp and cur >= tp) or (side == "SELL" and tp and cur <= tp)
         if hit_sl or hit_tp:
-            pnl = (cur - p["entry"]) * p["size"] if side == "BUY" else (p["entry"] - cur) * p["size"]
+            exit_px = float(sl if hit_sl else tp)
+            pnl = _calc_pnl_net(p, exit_px)
             balance += pnl
-            reason = "TP Hit" if hit_tp else "SL Hit"
+            reason = "TP Hit" if hit_tp else "Trail/SL Hit"
+            if pnl < 0:
+                streak_losses += 1
+                if streak_losses >= MAX_CONSECUTIVE_LOSSES:
+                    paused_until = now + PAUSE_SECONDS
+            else:
+                streak_losses = 0
             last_action = f"{sym} {side} {reason} ({pnl:+.2f})"
         else:
             remaining.append(p)
     positions = remaining
 
-    # 2. Smart Slot Entry & Rotation
-    def open_slot(sym, data):
-        nonlocal balance, positions, last_action
-        sig = data["signal"]
-        if sig not in ("BUY", "SELL"):
-            return
-        if any(p.get("symbol") == sym for p in positions):
-            return
+    # 2. Respect streak pause for new entries/swaps
+    if now < paused_until:
+        firebase_put("paper_trade/state", {
+            "budget_usd": BOT_BUDGET_USD,
+            "balance": round(balance, 2),
+            "positions": positions,
+            "consecutive_losses": streak_losses,
+            "paused_until": paused_until,
+            "dry_run": DRY_RUN,
+            "last_action": f"Paused ({streak_losses} losses)",
+            "updated_at": now,
+        })
+        return
 
-        # If both slots are full and new signal is from GOLD, rotate out worst BTC slot
-        if len(positions) >= MAX_SLOTS and sym == GOLD_SYMBOL:
-            btc_indices = [idx for idx, p in enumerate(positions) if p.get("symbol") == BTC_SYMBOL]
-            if btc_indices:
-                def calc_pnl(p):
-                    cur = prices.get(p["symbol"], p["entry"])
-                    return (cur - p["entry"]) * p["size"] if p["side"] == "BUY" else (p["entry"] - cur) * p["size"]
-                worst_idx = min(btc_indices, key=lambda idx: calc_pnl(positions[idx]))
-                old_p = positions.pop(worst_idx)
-                realized = calc_pnl(old_p)
+    # 3. Scan signals sorted by score
+    candidates = [d for d in (btc, gold) if d.get("signal") in ("BUY", "SELL")]
+    candidates.sort(key=lambda x: float(x.get("score", 1.0)), reverse=True)
+
+    for data in candidates:
+        sym = data["symbol"]
+        sig = data["signal"]
+        sig_score = float(data.get("score", 1.0))
+        if any(p.get("symbol") == sym for p in positions):
+            continue
+
+        if len(positions) >= MAX_SLOTS:
+            swap_idx = None
+            swap_reason = ""
+            for idx, p in enumerate(positions):
+                psym = p.get("symbol", BTC_SYMBOL)
+                pcur = prices.get(psym, p["entry"])
+                entry = float(p["entry"])
+                raw_pct = ((pcur - entry) / entry if p["side"] == "BUY" else (entry - pcur) / entry) - 2 * FEE_RATE
+                pnl_pct = raw_pct * 100.0
+                max_hold = MAX_HOLD_BARS_BTC if psym == BTC_SYMBOL else MAX_HOLD_BARS_GOLD
+                bars = int(p.get("bars_held", 0))
+
+                if bars >= max_hold:
+                    swap_idx = idx
+                    swap_reason = f"TimeSwap {psym}({bars}b)"
+                    break
+                if bars >= MIN_BARS_BEFORE_LOSS_SWAP and pnl_pct <= SWAP_LOSS_PCT and sig_score > float(p.get("score", 1.0)) + SWAP_SCORE_MARGIN:
+                    swap_idx = idx
+                    swap_reason = f"LossSwap {psym}({pnl_pct:.1f}%)"
+                    break
+
+            if swap_idx is not None:
+                old_p = positions.pop(swap_idx)
+                realized = _calc_pnl_net(old_p, prices.get(old_p["symbol"], old_p["entry"]))
                 balance += realized
-                last_action = f"Rotated BTC({realized:+.2f}) -> GOLD {sig}"
+                if realized < 0:
+                    streak_losses += 1
+                    if streak_losses >= MAX_CONSECUTIVE_LOSSES:
+                        paused_until = now + PAUSE_SECONDS
+                else:
+                    streak_losses = 0
+                last_action = f"{swap_reason} ({realized:+.2f}) -> {sym} {sig}"
+            else:
+                continue
 
         if len(positions) < MAX_SLOTS:
-            slot_amt = balance / MAX_SLOTS
-            entry = data["close"]
-            size = slot_amt / entry if entry > 0 else 0
+            entry = float(data["close"])
+            slot_amt = min(SLOT_BUDGET_USD, max(0.0, balance / MAX_SLOTS))
+            size = slot_amt / entry if entry > 0 else 0.0
             positions.append({
                 "symbol": sym,
+                "engine": data["engine"],
                 "side": sig,
                 "entry": entry,
+                "best_price": entry,
+                "trail_mult": float(data.get("trail_mult", 0.0)),
+                "score": sig_score,
+                "bars_held": 0,
                 "size": size,
+                "notional_usd": round(slot_amt, 2),
                 "sl": data["sl"],
                 "tp": data["tp"],
-                "opened_at": int(time.time()),
+                "opened_at": now,
             })
-            last_action = f"Opened {sym} {sig} @ ${entry:.2f}"
-
-    open_slot(BTC_SYMBOL, btc)
-    open_slot(GOLD_SYMBOL, gold)
+            last_action = f"Opened {sym} {sig} ${slot_amt:.0f} @ ${entry:.2f}"
 
     firebase_put("paper_trade/state", {
+        "budget_usd": BOT_BUDGET_USD,
         "balance": round(balance, 2),
         "positions": positions,
+        "consecutive_losses": streak_losses,
+        "paused_until": paused_until,
+        "dry_run": DRY_RUN,
         "last_action": last_action,
-        "updated_at": int(time.time()),
+        "updated_at": now,
     })
 
 # ==============================================================================
@@ -278,7 +438,6 @@ def translate_to_telugu(text):
         return ""
     clean_text = text.split(" - ")[0].strip() if " - " in text else text.strip()
 
-    # 1. Google Translate API
     try:
         q = urllib.parse.quote(clean_text)
         url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=te&dt=t&q={q}"
@@ -291,7 +450,6 @@ def translate_to_telugu(text):
     except Exception as e:
         print("Google Translate error:", e, flush=True)
 
-    # 2. Backup: MyMemory API
     try:
         q = urllib.parse.quote(clean_text)
         url = f"https://api.mymemory.translated.net/get?q={q}&langpair=en|te"
