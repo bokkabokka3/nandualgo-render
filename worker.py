@@ -21,11 +21,14 @@ GOLD_INTERVAL = "1h"
 
 SCAN_INTERVAL_SEC = int(os.getenv("SCAN_INTERVAL_SEC", "60"))
 NEWS_INTERVAL_SEC = int(os.getenv("NEWS_INTERVAL_SEC", "1800"))
-ENABLE_NEWS_TRANSLATE = os.getenv("ENABLE_NEWS_TRANSLATE", "true").lower() in ("1", "true", "yes")
+ENABLE_NEWS_TRANSLATE = os.getenv("ENABLE_NEWS_TRANSLATE", "false").lower() in ("1", "true", "yes")
 
 MAX_SLOTS = 2
 BOT_BUDGET_USD = float(os.getenv("BOT_BUDGET_USD", "500.0"))
 SLOT_BUDGET_USD = BOT_BUDGET_USD / MAX_SLOTS
+LEVERAGE = float(os.getenv("LEVERAGE", "10.0"))
+DCA_TRANCHES = int(os.getenv("DCA_TRANCHES", "2"))
+DCA_STEP_ATR = float(os.getenv("DCA_STEP_ATR", "1.0"))
 FEE_RATE = float(os.getenv("FEE_RATE", "0.0006"))
 DRY_RUN = os.getenv("DRY_RUN", "true").lower() in ("1", "true", "yes")
 
@@ -57,7 +60,7 @@ _LAST_NEWS_TS = 0
 # 2. HTTP & FIREBASE HELPERS
 # ==============================================================================
 def fetch_json(url, timeout=15):
-    req = urllib.request.Request(url, headers={"User-Agent": "NanduAlgoRender/3.1"})
+    req = urllib.request.Request(url, headers={"User-Agent": "NanduAlgoRender/3.2"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -75,7 +78,7 @@ def firebase_put(path, data):
             f"{FIREBASE_BASE}/{path}.json",
             data=body,
             method="PUT",
-            headers={"Content-Type": "application/json", "User-Agent": "NanduAlgoRender/3.1"}
+            headers={"Content-Type": "application/json", "User-Agent": "NanduAlgoRender/3.2"}
         )
         with urllib.request.urlopen(req, timeout=15) as resp:
             return resp.status
@@ -285,7 +288,7 @@ def analyze_gold():
     return payload
 
 # ==============================================================================
-# 5. $500 SMART SLOT ROTATION + STREAK PAUSE (AUTO PAPER BOT)
+# 5. $500 10x LEVERAGE + AVERAGE-IN (DCA) + SMART SLOT ROTATION + STREAK PAUSE
 # ==============================================================================
 def _calc_pnl_net(pos, exit_price):
     gross = (exit_price - pos["entry"]) * pos["size"] if pos["side"] == "BUY" else (pos["entry"] - exit_price) * pos["size"]
@@ -305,16 +308,48 @@ def update_paper_bot(btc, gold):
 
     prices = {BTC_SYMBOL: btc["close"], GOLD_SYMBOL: gold["close"]}
     atrs = {BTC_SYMBOL: btc["atr14"], GOLD_SYMBOL: gold["atr14"]}
+    engines_map = {BTC_SYMBOL: btc, GOLD_SYMBOL: gold}
 
+    # 1. Average-in (DCA with 10x leverage) + trailing stop + SL/TP exits
     remaining = []
     for p in positions:
         sym = p.get("symbol", BTC_SYMBOL)
-        cur = prices.get(sym, p["entry"])
+        cur = float(prices.get(sym, p["entry"]))
         side = p["side"]
+        atr_val = float(atrs.get(sym, 0.0))
+        lev = float(p.get("leverage", LEVERAGE))
         p["bars_held"] = int(p.get("bars_held", 0)) + 1
 
+        tranches = int(p.get("tranches", 1))
+        max_tranches = int(p.get("max_tranches", DCA_TRANCHES))
+        last_avg_px = float(p.get("last_avg_px", p["entry"]))
+        step_dist = DCA_STEP_ATR * atr_val if atr_val > 0 else p["entry"] * 0.015
+        should_avg = (
+            (side == "BUY" and cur <= last_avg_px - step_dist)
+            or (side == "SELL" and cur >= last_avg_px + step_dist)
+        )
+        if tranches < max_tranches and should_avg and cur > 0:
+            add_margin = min(SLOT_BUDGET_USD / max_tranches, max(0.0, balance / (MAX_SLOTS * max_tranches)))
+            add_notional = add_margin * lev
+            if add_notional > 0:
+                add_size = add_notional / cur
+                old_size = float(p["size"])
+                new_size = old_size + add_size
+                avg_entry = ((float(p["entry"]) * old_size) + (cur * add_size)) / new_size
+                p["entry"] = round(avg_entry, 4)
+                p["size"] = new_size
+                p["margin_usd"] = round(float(p.get("margin_usd", 0.0)) + add_margin, 2)
+                p["notional_usd"] = round(float(p.get("notional_usd", 0.0)) + add_notional, 2)
+                p["tranches"] = tranches + 1
+                p["last_avg_px"] = cur
+                eng_data = engines_map.get(sym, {})
+                if eng_data.get("sl") is not None:
+                    p["sl"] = eng_data["sl"]
+                if eng_data.get("tp") is not None:
+                    p["tp"] = eng_data["tp"]
+                last_action = f"AVG #{p['tranches']} {sym} {side} {lev:.0f}x @ ${avg_entry:.2f}"
+
         trail_mult = float(p.get("trail_mult", 0.0))
-        atr_val = float(atrs.get(sym, 0.0))
         if sym == BTC_SYMBOL and trail_mult > 0 and atr_val > 0:
             if side == "BUY":
                 p["best_price"] = max(float(p.get("best_price", p["entry"])), cur)
@@ -342,9 +377,11 @@ def update_paper_bot(btc, gold):
             remaining.append(p)
     positions = remaining
 
+    # 2. Streak pause check
     if now < paused_until:
         firebase_put("paper_trade/state", {
             "budget_usd": BOT_BUDGET_USD,
+            "leverage": LEVERAGE,
             "balance": round(balance, 2),
             "positions": positions,
             "consecutive_losses": streak_losses,
@@ -355,6 +392,7 @@ def update_paper_bot(btc, gold):
         })
         return
 
+    # 3. Scan signals & slot rotation
     candidates = [d for d in (btc, gold) if d.get("signal") in ("BUY", "SELL")]
     candidates.sort(key=lambda x: float(x.get("score", 1.0)), reverse=True)
 
@@ -402,27 +440,34 @@ def update_paper_bot(btc, gold):
 
         if len(positions) < MAX_SLOTS:
             entry = float(data["close"])
-            slot_amt = min(SLOT_BUDGET_USD, max(0.0, balance / MAX_SLOTS))
-            size = slot_amt / entry if entry > 0 else 0.0
+            first_margin = min(SLOT_BUDGET_USD / DCA_TRANCHES, max(0.0, balance / (MAX_SLOTS * DCA_TRANCHES)))
+            first_notional = first_margin * LEVERAGE
+            size = first_notional / entry if entry > 0 else 0.0
             positions.append({
                 "symbol": sym,
                 "engine": data["engine"],
                 "side": sig,
+                "leverage": LEVERAGE,
                 "entry": entry,
+                "last_avg_px": entry,
+                "tranches": 1,
+                "max_tranches": DCA_TRANCHES,
                 "best_price": entry,
                 "trail_mult": float(data.get("trail_mult", 0.0)),
                 "score": sig_score,
                 "bars_held": 0,
                 "size": size,
-                "notional_usd": round(slot_amt, 2),
+                "margin_usd": round(first_margin, 2),
+                "notional_usd": round(first_notional, 2),
                 "sl": data["sl"],
                 "tp": data["tp"],
                 "opened_at": now,
             })
-            last_action = f"Opened {sym} {sig} ${slot_amt:.0f} @ ${entry:.2f}"
+            last_action = f"AVG #1 {sym} {sig} {LEVERAGE:.0f}x Margin ${first_margin:.0f} (Size ${first_notional:.0f}) @ ${entry:.2f}"
 
     firebase_put("paper_trade/state", {
         "budget_usd": BOT_BUDGET_USD,
+        "leverage": LEVERAGE,
         "balance": round(balance, 2),
         "positions": positions,
         "consecutive_losses": streak_losses,
