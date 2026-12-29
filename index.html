@@ -1,503 +1,186 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="te">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nandu Algo — Live BTC & Gold Dashboard</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <title>Nandu-Algo — Delta MCP Audit</title>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    * { box-sizing: border-box; }
     body {
-      font-family: 'Inter', sans-serif;
-      background: radial-gradient(circle at top right, #1e293b 0%, #0f172a 45%, #020617 100%);
-      color: #f8fafc;
-      min-height: 100vh;
+      margin: 0;
+      padding: 14px;
+      background: #0B0E11;
+      color: #EAECEF;
+      font-family: system-ui, -apple-system, sans-serif;
     }
-    .glass {
-      background: rgba(15, 23, 42, 0.72);
-      backdrop-filter: blur(14px);
-      border: 1px solid rgba(148, 163, 184, 0.16);
+    .mcp-card {
+      background: #1E2329;
+      border: 1px solid #2B3139;
+      border-radius: 12px;
+      padding: 14px;
+      max-width: 520px;
+      margin: 0 auto 14px;
     }
-    .pulse-dot { animation: pulse 1.8s infinite; }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.85); }
+    .mcp-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
     }
-    .radar-sweep {
-      animation: radarSpin 3.2s linear infinite;
-      transform-origin: center;
+    .mcp-title { color: #F0B90B; font-weight: 700; font-size: 15px; }
+    .mcp-badge {
+      background: #3A2E14;
+      color: #F0B90B;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
     }
-    @keyframes radarSpin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
+    .mcp-meta, .mcp-setups { font-size: 13px; line-height: 1.55; color: #B7BDC6; }
+    .mcp-setups { margin-top: 10px; color: #EAECEF; }
+    .mcp-row {
+      background: #14181D;
+      border: 1px solid #262C34;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 6px;
     }
-    .news-ticker-wrap { overflow: hidden; white-space: nowrap; position: relative; width: 100%; }
-    .news-ticker-track { display: inline-block; padding-left: 100%; animation: tickerScroll 18s linear infinite; }
-    @keyframes tickerScroll {
-      0% { transform: translateX(0); }
-      100% { transform: translateX(-100%); }
+    .mcp-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    button {
+      background: #F0B90B;
+      color: #0B0E11;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
     }
+    button.secondary {
+      background: #2B3139;
+      color: #EAECEF;
+    }
+    .status { font-size: 12px; color: #848E9C; margin-top: 8px; }
   </style>
 </head>
-<body class="p-3 sm:p-5 md:p-6 overflow-x-hidden">
-  <div class="max-w-6xl mx-auto space-y-4 w-full">
-
-    <!-- Header -->
-    <header class="glass rounded-2xl p-3.5 sm:p-4 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div class="flex items-center justify-between gap-3 w-full sm:w-auto">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="relative w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-br from-emerald-400 to-sky-500 p-[2px] shadow-lg shrink-0">
-            <img src="avatar.jpg" alt="Nandu" class="w-full h-full rounded-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
-            <div class="hidden w-full h-full rounded-full bg-slate-900 items-center justify-center font-extrabold text-emerald-400 text-lg">N</div>
-          </div>
-          <div class="min-w-0">
-            <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-white truncate">Nandu Algo</h1>
-            <p class="text-[11px] sm:text-xs text-slate-400 flex items-center gap-1.5 whitespace-nowrap">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot shrink-0"></span>
-              <span id="headerSyncLabel">BTC • 4 hours</span>
-            </p>
-          </div>
-        </div>
-        <div class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800 shrink-0 sm:hidden">
-          <button id="tabBtnBTC" onclick="switchTab('BTC')" class="px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold tracking-wider bg-sky-500 text-slate-950 transition shadow">BTC 4H</button>
-          <button id="tabBtnGOLD" onclick="switchTab('GOLD')" class="px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold tracking-wider text-slate-400 hover:text-amber-300 transition">GOLD 1H</button>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto">
-        <div class="hidden sm:flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800 shrink-0">
-          <button onclick="switchTab('BTC')" class="tab-btn-btc px-3 py-1.5 rounded-lg text-[11px] font-extrabold tracking-wider bg-sky-500 text-slate-950 transition shadow">BTC 4H</button>
-          <button onclick="switchTab('GOLD')" class="tab-btn-gold px-3 py-1.5 rounded-lg text-[11px] font-extrabold tracking-wider text-slate-400 hover:text-amber-300 transition">GOLD 1H</button>
-        </div>
-        <div class="text-left sm:text-right">
-          <div class="text-[10px] sm:text-[11px] text-slate-400">BTC • GOLD</div>
-          <div class="flex items-center gap-2">
-            <span id="livePrice" class="text-sm sm:text-base font-extrabold text-sky-400">$--</span>
-            <span id="goldPrice" class="text-sm sm:text-base font-extrabold text-amber-300">$--</span>
-          </div>
-        </div>
-        <div class="flex items-center gap-1.5 sm:gap-2">
-          <span id="signalBadge" class="px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] font-extrabold tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/30 whitespace-nowrap">
-            BTC: HOLD
-          </span>
-          <span id="goldSignalBadge" class="px-2.5 py-1 rounded-xl text-[10px] sm:text-[11px] font-extrabold tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/30 whitespace-nowrap">
-            GOLD: HOLD
-          </span>
-        </div>
-      </div>
-    </header>
-
-    <!-- Main Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <section class="glass rounded-2xl p-4 shadow-xl lg:col-span-2 flex flex-col gap-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 id="chartTitle" class="text-sm sm:text-base font-bold text-white">BTCUSDT 4H Live Chart (TradingView)</h2>
-            <p class="text-[11px] text-slate-400">Real-time candlesticks powered by TradingView</p>
-          </div>
-          <div class="flex items-center gap-3 text-xs">
-            <span id="emaLabelWrap" class="text-slate-400">EMA50/200: <strong id="emaValues" class="text-slate-200">-- / --</strong></span>
-            <span class="text-slate-400">ATR/Vol: <strong id="atrVolValues" class="text-purple-300">-- • --x</strong></span>
-          </div>
-        </div>
-        <div class="relative w-full h-72 sm:h-80 rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
-          <div id="tvChartContainer" class="w-full h-full"></div>
-        </div>
-      </section>
-
-      <!-- Virtual Trading Board -->
-      <section class="glass rounded-2xl p-4 shadow-xl flex flex-col justify-between gap-4">
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm sm:text-base font-bold text-white">Virtual Trading Board</h2>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">AUTO BOT ON</span>
-          </div>
-          <p id="autoActionText" class="text-[11px] text-slate-400 truncate">Auto Bot: Waiting for BTC/GOLD signals...</p>
-
-          <div class="rounded-xl p-3 bg-slate-900/80 border border-slate-800 space-y-1">
-            <div class="flex justify-between text-[11px] text-slate-400">
-              <span>VIRTUAL BALANCE</span>
-              <span id="slotSplitText" class="text-sky-300 font-semibold">$500 + $500 Slots</span>
-            </div>
-            <div id="virtualBalance" class="text-2xl font-extrabold text-white">$1,000.00</div>
-          </div>
-
-          <div id="activeSlotsList" class="space-y-2 text-xs">
-            <div class="rounded-xl p-2.5 bg-slate-900/70 border border-slate-800 flex justify-between items-center">
-              <span class="text-slate-400">Slot 1</span>
-              <span class="font-bold text-slate-500">EMPTY</span>
-            </div>
-            <div class="rounded-xl p-2.5 bg-slate-900/70 border border-slate-800 flex justify-between items-center">
-              <span class="text-slate-400">Slot 2</span>
-              <span class="font-bold text-slate-500">EMPTY</span>
-            </div>
-          </div>
-
-          <div class="rounded-xl p-3 bg-slate-900/80 border border-slate-800 flex items-center justify-between">
-            <span class="text-xs text-slate-400">TOTAL LIVE PnL</span>
-            <span id="livePnl" class="text-base font-extrabold text-slate-300">$0.00</span>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2">
-          <button onclick="openTrade('BUY')" class="py-2.5 rounded-xl font-bold text-xs bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition shadow-lg shadow-emerald-500/20">BUY</button>
-          <button onclick="openTrade('SELL')" class="py-2.5 rounded-xl font-bold text-xs bg-rose-500 hover:bg-rose-400 text-white transition shadow-lg shadow-rose-500/20">SELL</button>
-          <button onclick="closeTrade()" class="py-2.5 rounded-xl font-bold text-xs bg-slate-700 hover:bg-slate-600 text-white transition">CLOSE</button>
-        </div>
-      </section>
+<body>
+  <!-- Delta Exchange MCP Audit Card (Read-Only / No Trade Execution) -->
+  <div id="delta-mcp-card" class="mcp-card">
+    <div class="mcp-head">
+      <div class="mcp-title">Delta MCP Audit Log</div>
+      <span id="mcp-badge" class="mcp-badge">SKIP_NO_TRADE</span>
     </div>
-
-    <!-- Live Market Radar & News Sentiment -->
-    <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div class="glass rounded-2xl p-4 shadow-xl flex items-center gap-4">
-        <div class="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 rounded-full border border-emerald-500/40 bg-slate-950/80 overflow-hidden shadow-inner">
-          <div class="absolute inset-2 rounded-full border border-emerald-500/20"></div>
-          <div class="absolute inset-6 rounded-full border border-emerald-500/20"></div>
-          <div class="absolute inset-0 flex items-center justify-center"><div class="w-full h-px bg-emerald-500/20"></div></div>
-          <div class="absolute inset-0 flex items-center justify-center"><div class="h-full w-px bg-emerald-500/20"></div></div>
-          <div class="absolute inset-0 radar-sweep" style="background: conic-gradient(from 0deg, rgba(16, 185, 129, 0.45), rgba(16, 185, 129, 0.0) 75deg);"></div>
-          <div class="w-2.5 h-2.5 rounded-full bg-emerald-400 absolute top-5 right-6 shadow-lg shadow-emerald-400/80 pulse-dot"></div>
-        </div>
-        <div class="flex-1 space-y-1.5 min-w-0">
-          <div class="flex items-center justify-between gap-2">
-            <h2 id="radarTitle" class="text-xs sm:text-base font-bold text-white whitespace-nowrap">Setup Radar (BTC 4H)</h2>
-            <span class="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">SCANNING</span>
-          </div>
-          <div class="text-xs text-slate-300 flex justify-between">
-            <span class="text-slate-400">Trend (EMA)</span>
-            <span id="radarTrend" class="font-semibold text-sky-300">Scanning...</span>
-          </div>
-          <div class="text-xs text-slate-300 flex justify-between">
-            <span id="radarMetricLabel" class="text-slate-400">Volume Surge</span>
-            <span id="radarVol" class="font-semibold text-purple-300">--</span>
-          </div>
-          <div class="text-xs text-slate-300 flex justify-between">
-            <span class="text-slate-400">Setup Signal</span>
-            <span id="radarSignal" class="font-extrabold text-amber-300">HOLD</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="glass rounded-2xl p-4 shadow-xl flex flex-col justify-between gap-3">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h2 id="newsTitle" class="text-sm sm:text-base font-bold text-white">Live BTC News Sentiment</h2>
-            <p class="text-[11px] text-slate-400">Synced via Render worker in Telugu</p>
-          </div>
-          <span id="newsSentimentBadge" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold tracking-wider bg-slate-800 text-slate-300 border border-slate-700">NEUTRAL</span>
-        </div>
-        <div class="rounded-xl p-3 bg-slate-900/75 border border-slate-800 flex items-center justify-between text-xs">
-          <span class="text-slate-400">Headlines Analyzed: <strong id="newsCount" class="text-white">--</strong></span>
-          <span class="text-emerald-300">Bullish: <strong id="bullScore">0</strong></span>
-          <span class="text-rose-300">Bearish: <strong id="bearScore">0</strong></span>
-        </div>
-        <div class="rounded-xl bg-slate-950/70 border border-slate-800/90 px-3 py-2 flex items-center gap-2 overflow-hidden">
-          <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 shrink-0">LIVE</span>
-          <div class="news-ticker-wrap">
-            <span id="newsHeadline" class="news-ticker-track text-[11px] font-medium text-sky-300">Syncing latest BTC market news...</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <div id="toast" class="fixed bottom-4 right-4 hidden glass px-4 py-2.5 rounded-xl text-xs font-semibold text-white shadow-2xl border border-emerald-500/40 z-50"></div>
+    <div id="mcp-meta" class="mcp-meta">Loading...</div>
+    <div id="mcp-setups" class="mcp-setups"></div>
+    <div class="mcp-actions">
+      <button type="button" onclick="loadLatestDeltaMcpLog()">Refresh Log</button>
+      <button type="button" class="secondary" onclick="seedInitialLog()">Push 08:48 Log to Firebase</button>
+    </div>
+    <div id="mcp-status" class="status">Ready</div>
   </div>
-  <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+
   <script>
-    const FIREBASE_SCANNER = "https://nandu-algo-default-rtdb.firebaseio.com/scanner/BTCUSDT_4h.json";
-    const FIREBASE_GOLD = "https://nandu-algo-default-rtdb.firebaseio.com/scanner/PAXGUSDT_4h.json";
-    const FIREBASE_NEWS = "https://nandu-algo-default-rtdb.firebaseio.com/news/latest.json";
-    const FIREBASE_GOLD_NEWS = "https://nandu-algo-default-rtdb.firebaseio.com/news/gold.json";
-    const FIREBASE_PAPER = "https://nandu-algo-default-rtdb.firebaseio.com/paper_trade/state.json";
-    const BINANCE_KLINES = "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=4h&limit=40";
-    const BINANCE_GOLD_KLINES = "https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT&interval=1h&limit=40";
+    // Replace with your Firebase Realtime Database URL (e.g. https://nandu-algo-default-rtdb.firebaseio.com)
+    const DB_URL = window.FIREBASE_DB_URL || "https://YOUR_FIREBASE_DB_URL.firebaseio.com";
 
-    let activeTab = "BTC";
-    let virtualBalance = 1000.0;
-    let positions = [];
-    let currentPrice = 0;
-    let currentGoldPrice = 0;
-    let latestBtcScanner = null;
-    let latestGoldScanner = null;
-    let latestBtcNews = null;
-    let latestGoldNews = null;
-
-    function loadTradingViewChart(tab) {
-      const container = document.getElementById("tvChartContainer");
-      if (!container || typeof TradingView === "undefined") return;
-      container.innerHTML = "";
-      new TradingView.widget({
-        autosize: true,
-        symbol: tab === "BTC" ? "BINANCE:BTCUSDT" : "BINANCE:PAXGUSDT",
-        interval: tab === "BTC" ? "240" : "60",
-        timezone: "Asia/Kolkata",
-        theme: "dark",
-        style: "1",
-        locale: "en",
-        toolbar_bg: "#0f172a",
-        enable_publishing: false,
-        hide_top_toolbar: false,
-        hide_legend: false,
-        save_image: false,
-        container_id: "tvChartContainer"
-      });
-    }
-
-    function switchTab(tab) {
-      activeTab = tab;
-      const btcBtn = document.getElementById("tabBtnBTC");
-      const goldBtn = document.getElementById("tabBtnGOLD");
-      if (tab === "BTC") {
-        if (btcBtn) btcBtn.className = "px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold tracking-wider bg-sky-500 text-slate-950 transition shadow";
-        if (goldBtn) goldBtn.className = "px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold tracking-wider text-slate-400 hover:text-amber-300 transition";
-        const syncEl = document.getElementById("headerSyncLabel");
-        if (syncEl) syncEl.textContent = "BTC • 4 hours";
-        document.getElementById("chartTitle").textContent = "BTCUSDT 4H Live Chart (TradingView)";
-        document.getElementById("radarTitle").textContent = "Setup Radar (BTC 4H)";
-        document.getElementById("radarMetricLabel").textContent = "Volume Surge";
-        document.getElementById("newsTitle").textContent = "Live BTC News Sentiment";
-      } else {
-        if (goldBtn) goldBtn.className = "px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold tracking-wider bg-amber-400 text-slate-950 transition shadow";
-        if (btcBtn) btcBtn.className = "px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold tracking-wider text-slate-400 hover:text-sky-300 transition";
-        const syncEl = document.getElementById("headerSyncLabel");
-        if (syncEl) syncEl.textContent = "GOLD • 1 hour";
-        document.getElementById("chartTitle").textContent = "PAXGUSDT (GOLD) 1H Live Chart (TradingView)";
-        document.getElementById("radarTitle").textContent = "Setup Radar (GOLD 1H)";
-        document.getElementById("radarMetricLabel").textContent = "TP / SL Targets";
-        document.getElementById("newsTitle").textContent = "Live GOLD News Sentiment";
-      }
-      renderActiveTabDetails();
-      loadTradingViewChart(tab);
-    }
-
-    function renderActiveTabDetails() {
-      if (activeTab === "BTC" && latestBtcScanner) {
-        const d = latestBtcScanner;
-        document.getElementById("emaLabelWrap").innerHTML = `EMA50/200: <strong id="emaValues" class="text-slate-200">${d.ema50} / ${d.ema200}</strong>`;
-        document.getElementById("atrVolValues").textContent = `${d.atr14} • ${d.vol_ratio}x`;
-        const isBull = Number(d.ema50) > Number(d.ema200);
-        document.getElementById("radarTrend").textContent = isBull ? "BULLISH" : "BEARISH";
-        document.getElementById("radarTrend").className = "font-semibold " + (isBull ? "text-emerald-400" : "text-rose-400");
-        document.getElementById("radarVol").textContent = `${d.vol_ratio}x ${Number(d.vol_ratio) >= 1.15 ? "(STRONG)" : "(NORMAL)"}`;
-        document.getElementById("radarSignal").textContent = d.signal || "HOLD";
-        document.getElementById("radarSignal").className = "font-extrabold " + (d.signal === "BUY" ? "text-emerald-400" : d.signal === "SELL" ? "text-rose-400" : "text-amber-300");
-      } else if (activeTab === "GOLD" && latestGoldScanner) {
-        const d = latestGoldScanner;
-        document.getElementById("emaLabelWrap").innerHTML = `EMA21/50/200: <strong id="emaValues" class="text-amber-200">${d.ema21} / ${d.ema50} / ${d.ema200}</strong>`;
-        document.getElementById("atrVolValues").textContent = `ATR ${d.atr14}`;
-        const isBull = Number(d.close) > Number(d.ema200);
-        document.getElementById("radarTrend").textContent = isBull ? "BULLISH" : "BEARISH";
-        document.getElementById("radarTrend").className = "font-semibold " + (isBull ? "text-emerald-400" : "text-rose-400");
-        document.getElementById("radarVol").textContent = (d.tp && d.sl) ? `$${d.tp} / $${d.sl}` : "Waiting Cross";
-        document.getElementById("radarSignal").textContent = d.signal || "HOLD";
-        document.getElementById("radarSignal").className = "font-extrabold " + (d.signal === "BUY" ? "text-emerald-400" : d.signal === "SELL" ? "text-rose-400" : "text-amber-300");
-      }
-
-      const news = activeTab === "BTC" ? latestBtcNews : latestGoldNews;
-      if (news) {
-        const label = news.sentiment || "NEUTRAL";
-        let cls = "px-3.5 py-1.5 rounded-xl text-xs font-extrabold tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/30";
-        if (label === "BULLISH") cls = "px-3.5 py-1.5 rounded-xl text-xs font-extrabold tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/40";
-        else if (label === "BEARISH") cls = "px-3.5 py-1.5 rounded-xl text-xs font-extrabold tracking-wider bg-rose-500/20 text-rose-300 border border-rose-400/40";
-        const badge = document.getElementById("newsSentimentBadge");
-        badge.textContent = label;
-        badge.className = cls;
-        document.getElementById("newsCount").textContent = news.count ?? "--";
-        document.getElementById("bullScore").textContent = news.bull ?? 0;
-        document.getElementById("bearScore").textContent = news.bear ?? 0;
-        const rawText = news.headline_te || news.headline || "Latest news synced.";
-        const teEl = document.getElementById("newsHeadline");
-        if (/[\u0C00-\u0C7F]/.test(rawText)) {
-          teEl.textContent = rawText;
-        } else {
-          teEl.textContent = rawText;
-          fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=te&dt=t&q=${encodeURIComponent(rawText.split(" - ")[0])}`)
-            .then(r => r.json())
-            .then(d => {
-              const te = (d && d[0]) ? d[0].map(p => p[0]).join("") : "";
-              if (te && /[\u0C00-\u0C7F]/.test(te)) teEl.textContent = te;
-            })
-            .catch(() => {});
+    const INITIAL_DELTA_LOG = {
+      timestamp_ist: "2026-12-29T08:48:00+05:30",
+      source: "Delta Exchange MCP + Claude",
+      account_mode: "virtual_paper_only",
+      live_balance_usd: 0.000017,
+      virtual_balance_usd: 1000,
+      risk_per_trade_pct: 1.0,
+      leverage_cap: 10,
+      decision: "SKIP_NO_TRADE",
+      reason: "Neither symbol in watch zone and no confirmation; net-of-fees R:R also below 1:3",
+      marks_at_check: { BTCUSD: 49013.7, PAXGUSD: 3589.33 },
+      contracts: { BTCUSD: 11, PAXGUSD: 389 },
+      requires_reconfirmation: true,
+      orders_placed: 0,
+      setups: {
+        BTCUSD: {
+          side: "LONG",
+          watch_zone: [48200, 48500],
+          entry: 48350,
+          sl: 47590,
+          tp: [49424.5, 50374.5, 50664.5],
+          modeled_worst_loss_usd: 9.25,
+          net_rr: [1.23, 2.36, 2.71]
+        },
+        PAXGUSD: {
+          side: "SHORT",
+          watch_zone: [3610, 3617],
+          entry: 3613,
+          sl: 3636,
+          tp: [3579.4, 3563.7, 3544.0],
+          modeled_worst_loss_usd: 9.98,
+          net_rr: [1.28, 1.89, 2.66]
         }
       }
-    }
-
-    function showToast(msg) {
-      const t = document.getElementById("toast");
-      if (!t) return;
-      t.textContent = msg;
-      t.classList.remove("hidden");
-      setTimeout(() => t.classList.add("hidden"), 3000);
-    }
-
-    async function fetchPaperState() {
-      try {
-        const res = await fetch(FIREBASE_PAPER);
-        const s = await res.json();
-        if (!s) return;
-        if (typeof s.balance === "number") virtualBalance = s.balance;
-        positions = Array.isArray(s.positions) ? s.positions : [];
-        if (s.last_action) {
-          document.getElementById("autoActionText").textContent = "Auto Bot: " + s.last_action;
-        }
-        updateVirtualUI();
-      } catch (e) {
-        console.error("Paper state sync error:", e);
-      }
-    }
-
-    function updateVirtualUI() {
-      document.getElementById("virtualBalance").textContent =
-        "$" + virtualBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const slotAmt = (virtualBalance / 2).toFixed(0);
-      document.getElementById("slotSplitText").textContent = `$${slotAmt} + $${slotAmt} Slots`;
-
-      const listEl = document.getElementById("activeSlotsList");
-      let totalPnl = 0;
-      let html = "";
-
-      for (let i = 0; i < 2; i++) {
-        const p = positions[i];
-        if (!p) {
-          html += `<div class="rounded-xl p-2.5 bg-slate-900/70 border border-slate-800 flex justify-between items-center">
-            <span class="text-slate-400">Slot ${i + 1}</span>
-            <span class="font-bold text-slate-500">EMPTY</span>
-          </div>`;
-        } else {
-          const sym = p.symbol || "BTCUSDT";
-          const curP = sym === "PAXGUSDT" ? (currentGoldPrice || p.entry) : (currentPrice || p.entry);
-          const diff = p.side === "BUY" ? (curP - p.entry) : (p.entry - curP);
-          const pnl = diff * p.size;
-          totalPnl += pnl;
-          const sign = pnl >= 0 ? "+" : "";
-          const pnlCls = pnl >= 0 ? "text-emerald-400" : "text-rose-400";
-          const label = sym === "PAXGUSDT" ? "GOLD" : "BTC";
-          html += `<div class="rounded-xl p-2.5 bg-slate-900/70 border border-slate-800 flex justify-between items-center">
-            <span class="font-bold ${p.side === "BUY" ? "text-emerald-300" : "text-rose-300"}">${label} ${p.side} @ $${Number(p.entry).toFixed(2)}</span>
-            <span class="font-extrabold ${pnlCls}">${sign}$${pnl.toFixed(2)}</span>
-          </div>`;
-        }
-      }
-      listEl.innerHTML = html;
-
-      const pnlEl = document.getElementById("livePnl");
-      const tSign = totalPnl >= 0 ? "+" : "";
-      pnlEl.textContent = `${tSign}$${totalPnl.toFixed(2)}`;
-      pnlEl.className = "text-base font-extrabold " + (totalPnl >= 0 ? "text-emerald-400" : "text-rose-400");
-    }
-
-    function openTrade(side) {
-      if (!currentPrice) return showToast("Waiting for live BTC price...");
-      if (positions.length >= 2) return showToast("Both slots are full! Close a trade first.");
-      const slotAmt = virtualBalance / 2;
-      const qty = slotAmt / currentPrice;
-      positions.push({ symbol: "BTCUSDT", side, entry: currentPrice, size: qty });
-      showToast(`${side} opened in Slot ${positions.length} @ $${currentPrice.toFixed(2)}`);
-      updateVirtualUI();
-    }
-
-    function closeTrade() {
-      if (positions.length === 0) return showToast("No active positions to close.");
-      const p = positions.pop();
-      const curP = p.symbol === "PAXGUSDT" ? (currentGoldPrice || p.entry) : (currentPrice || p.entry);
-      const pnl = (p.side === "BUY" ? (curP - p.entry) : (p.entry - curP)) * p.size;
-      virtualBalance += pnl;
-      showToast(`Closed ${p.symbol} ${p.side}! PnL: ${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)}`);
-      updateVirtualUI();
-    }
-
-    async function fetchLiveChart() {
-      try {
-        const url = activeTab === "BTC" ? BINANCE_KLINES : BINANCE_GOLD_KLINES;
-        const res = await fetch(url);
-        const data = await res.json();
-        const lastP = parseFloat(data[data.length - 1][4]);
-        if (activeTab === "BTC") {
-          currentPrice = lastP;
-          document.getElementById("livePrice").textContent =
-            "$" + currentPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        } else {
-          currentGoldPrice = lastP;
-          document.getElementById("goldPrice").textContent =
-            "$" + currentGoldPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        }
-        updateVirtualUI();
-      } catch (e) {
-        console.error("Price fetch error:", e);
-      }
-    }
-
-    async function fetchFirebaseData() {
-      try {
-        const res = await fetch(FIREBASE_SCANNER);
-        const d = await res.json();
-        if (!d) return;
-        latestBtcScanner = d;
-        const badge = document.getElementById("signalBadge");
-        badge.textContent = "BTC: " + (d.signal || "HOLD");
-        if (d.signal === "BUY") {
-          badge.className = "px-3 py-1.5 rounded-xl text-[11px] font-extrabold tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/40";
-        } else if (d.signal === "SELL") {
-          badge.className = "px-3 py-1.5 rounded-xl text-[11px] font-extrabold tracking-wider bg-rose-500/20 text-rose-300 border border-rose-400/40";
-        } else {
-          badge.className = "px-3 py-1.5 rounded-xl text-[11px] font-extrabold tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/30";
-        }
-        renderActiveTabDetails();
-      } catch (e) {
-        console.error("Firebase sync error:", e);
-      }
-    }
-
-    async function fetchGoldData() {
-      try {
-        const res = await fetch(FIREBASE_GOLD);
-        const d = await res.json();
-        if (!d) return;
-        latestGoldScanner = d;
-        currentGoldPrice = Number(d.close || 0);
-        document.getElementById("goldPrice").textContent = "$" + currentGoldPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const gBadge = document.getElementById("goldSignalBadge");
-        gBadge.textContent = "GOLD: " + (d.signal || "HOLD");
-        if (d.signal === "BUY") {
-          gBadge.className = "px-3 py-1.5 rounded-xl text-[11px] font-extrabold tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/40";
-        } else if (d.signal === "SELL") {
-          gBadge.className = "px-3 py-1.5 rounded-xl text-[11px] font-extrabold tracking-wider bg-rose-500/20 text-rose-300 border border-rose-400/40";
-        } else {
-          gBadge.className = "px-3 py-1.5 rounded-xl text-[11px] font-extrabold tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/30";
-        }
-        renderActiveTabDetails();
-      } catch (e) {
-        console.error("Gold sync error:", e);
-      }
-    }
-
-    async function fetchNewsSentiment() {
-      try {
-        const [btcRes, goldRes] = await Promise.all([fetch(FIREBASE_NEWS), fetch(FIREBASE_GOLD_NEWS)]);
-        latestBtcNews = await btcRes.json();
-        latestGoldNews = await goldRes.json();
-        renderActiveTabDetails();
-      } catch (e) {
-        console.error("News sentiment error:", e);
-      }
-    }
-
-    async function tick() {
-      await fetchLiveChart();
-      await fetchFirebaseData();
-      await fetchGoldData();
-      await fetchNewsSentiment();
-      await fetchPaperState();
-    }
-
-    window.onload = () => {
-      updateVirtualUI();
-      loadTradingViewChart("BTC");
-      tick();
-      setInterval(tick, 10000);
     };
+
+    function renderLog(latest) {
+      document.getElementById("mcp-badge").textContent = latest.decision || "LOG";
+      document.getElementById("mcp-meta").innerHTML =
+        `Time: <b>${latest.timestamp_ist || "-"}</b><br>` +
+        `Orders Placed: <b>${latest.orders_placed ?? 0}</b> | Reconfirm: <b>${latest.requires_reconfirmation ? "YES" : "NO"}</b><br>` +
+        `Live Bal: <b>$${latest.live_balance_usd ?? 0}</b> | Virtual: <b>$${latest.virtual_balance_usd ?? 1000}</b><br>` +
+        `Reason: ${latest.reason || "-"}`;
+
+      const btc = latest.setups?.BTCUSD;
+      const paxg = latest.setups?.PAXGUSD;
+      const btcMaxRr = btc?.net_rr?.length ? Math.max(...btc.net_rr) : 0;
+      const paxgMaxRr = paxg?.net_rr?.length ? Math.max(...paxg.net_rr) : 0;
+
+      document.getElementById("mcp-setups").innerHTML =
+        (btc ? `<div class="mcp-row"><b>BTCUSD (${btc.side}):</b> Entry ${btc.entry} | SL ${btc.sl} | Max Net R:R ${btcMaxRr}R | Worst Loss $${btc.modeled_worst_loss_usd}</div>` : "") +
+        (paxg ? `<div class="mcp-row"><b>PAXGUSD (${paxg.side}):</b> Entry ${paxg.entry} | SL ${paxg.sl} | Max Net R:R ${paxgMaxRr}R | Worst Loss $${paxg.modeled_worst_loss_usd}</div>` : "");
+    }
+
+    async function loadLatestDeltaMcpLog() {
+      const statusEl = document.getElementById("mcp-status");
+      if (DB_URL.includes("YOUR_FIREBASE_DB_URL")) {
+        renderLog(INITIAL_DELTA_LOG);
+        statusEl.textContent = "Showing local snapshot (set DB_URL for Firebase sync).";
+        return;
+      }
+      try {
+        const res = await fetch(`${DB_URL}/delta_mcp_logs.json?orderBy="$key"&limitToLast=1`);
+        const data = await res.json();
+        if (!data) {
+          renderLog(INITIAL_DELTA_LOG);
+          statusEl.textContent = "No Firebase logs yet — showing 08:48 snapshot.";
+          return;
+        }
+        const latest = Object.values(data)[0];
+        renderLog(latest);
+        statusEl.textContent = "Synced from Firebase delta_mcp_logs.";
+      } catch (e) {
+        renderLog(INITIAL_DELTA_LOG);
+        statusEl.textContent = "Fetch failed — showing local 08:48 snapshot.";
+      }
+    }
+
+    async function seedInitialLog() {
+      const statusEl = document.getElementById("mcp-status");
+      if (DB_URL.includes("YOUR_FIREBASE_DB_URL")) {
+        statusEl.textContent = "Update DB_URL first to push to Firebase.";
+        return;
+      }
+      try {
+        const res = await fetch(`${DB_URL}/delta_mcp_logs/2026-12-29_0848.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(INITIAL_DELTA_LOG)
+        });
+        statusEl.textContent = res.ok ? "Saved 2026-12-29_0848 to Firebase." : "Firebase write rejected.";
+      } catch (e) {
+        statusEl.textContent = "Error pushing to Firebase.";
+      }
+    }
+
+    loadLatestDeltaMcpLog();
   </script>
 </body>
 </html>
