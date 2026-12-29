@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nandu Algo — Delta MCP Audit Page</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      background: #0B0E11;
+      color: #EAECEF;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .top-bar {
+      max-width: 520px;
+      margin: 0 auto 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .back-link {
+      color: #F0B90B;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .mcp-card {
+      background: #1E2329;
+      border: 1px solid #2B3139;
+      border-radius: 12px;
+      padding: 14px;
+      max-width: 520px;
+      margin: 0 auto 14px;
+    }
+    .mcp-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .mcp-title { color: #F0B90B; font-weight: 700; font-size: 15px; }
+    .mcp-badge {
+      background: #3A2E14;
+      color: #F0B90B;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .mcp-meta, .mcp-setups { font-size: 13px; line-height: 1.55; color: #B7BDC6; }
+    .mcp-setups { margin-top: 10px; color: #EAECEF; }
+    .mcp-row {
+      background: #14181D;
+      border: 1px solid #262C34;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 6px;
+    }
+    .mcp-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    button {
+      background: #F0B90B;
+      color: #0B0E11;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #2B3139;
+      color: #EAECEF;
+    }
+    .status { font-size: 12px; color: #848E9C; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <a class="back-link" href="./index.html">← Back to Nandu Algo</a>
+    <span style="font-size:12px;color:#848E9C;">Separate Audit Page</span>
+  </div>
+
+  <div id="delta-mcp-card" class="mcp-card">
+    <div class="mcp-head">
+      <div class="mcp-title">Delta MCP Audit Log</div>
+      <span id="mcp-badge" class="mcp-badge">SKIP_NO_TRADE</span>
+    </div>
+    <div id="mcp-meta" class="mcp-meta">Loading...</div>
+    <div id="mcp-setups" class="mcp-setups"></div>
+    <div class="mcp-actions">
+      <button type="button" onclick="loadLatestDeltaMcpLog()">Refresh Log</button>
+      <button type="button" class="secondary" onclick="seedInitialLog()">Push 08:48 Log to Firebase</button>
+    </div>
+    <div id="mcp-status" class="status">Ready</div>
+  </div>
+
+  <script>
+    const DB_URL = window.FIREBASE_DB_URL || "https://nandu-algo-default-rtdb.firebaseio.com";
+
+    const INITIAL_DELTA_LOG = {
+      timestamp_ist: "2026-12-29T08:48:00+05:30",
+      source: "Delta Exchange MCP + Claude",
+      account_mode: "virtual_paper_only",
+      live_balance_usd: 0.000017,
+      virtual_balance_usd: 1000,
+      risk_per_trade_pct: 1.0,
+      leverage_cap: 10,
+      decision: "SKIP_NO_TRADE",
+      reason: "Neither symbol in watch zone and no confirmation; net-of-fees R:R also below 1:3",
+      marks_at_check: { BTCUSD: 49013.7, PAXGUSD: 3589.33 },
+      contracts: { BTCUSD: 11, PAXGUSD: 389 },
+      requires_reconfirmation: true,
+      orders_placed: 0,
+      setups: {
+        BTCUSD: {
+          side: "LONG",
+          watch_zone: [48200, 48500],
+          entry: 48350,
+          sl: 47590,
+          tp: [49424.5, 50374.5, 50664.5],
+          modeled_worst_loss_usd: 9.25,
+          net_rr: [1.23, 2.36, 2.71]
+        },
+        PAXGUSD: {
+          side: "SHORT",
+          watch_zone: [3610, 3617],
+          entry: 3613,
+          sl: 3636,
+          tp: [3579.4, 3563.7, 3544.0],
+          modeled_worst_loss_usd: 9.98,
+          net_rr: [1.28, 1.89, 2.66]
+        }
+      }
+    };
+
+    function renderLog(latest) {
+      document.getElementById("mcp-badge").textContent = latest.decision || "LOG";
+      document.getElementById("mcp-meta").innerHTML =
+        `Time: <b>${latest.timestamp_ist || "-"}</b><br>` +
+        `Orders Placed: <b>${latest.orders_placed ?? 0}</b> | Reconfirm: <b>${latest.requires_reconfirmation ? "YES" : "NO"}</b><br>` +
+        `Live Bal: <b>$${latest.live_balance_usd ?? 0}</b> | Virtual: <b>$${latest.virtual_balance_usd ?? 1000}</b><br>` +
+        `Reason: ${latest.reason || "-"}`;
+
+      const btc = latest.setups?.BTCUSD;
+      const paxg = latest.setups?.PAXGUSD;
+      const btcMaxRr = btc?.net_rr?.length ? Math.max(...btc.net_rr) : 0;
+      const paxgMaxRr = paxg?.net_rr?.length ? Math.max(...paxg.net_rr) : 0;
+
+      document.getElementById("mcp-setups").innerHTML =
+        (btc ? `<div class="mcp-row"><b>BTCUSD (${btc.side}):</b> Entry ${btc.entry} | SL ${btc.sl} | Max Net R:R ${btcMaxRr}R | Worst Loss $${btc.modeled_worst_loss_usd}</div>` : "") +
+        (paxg ? `<div class="mcp-row"><b>PAXGUSD (${paxg.side}):</b> Entry ${paxg.entry} | SL ${paxg.sl} | Max Net R:R ${paxgMaxRr}R | Worst Loss $${paxg.modeled_worst_loss_usd}</div>` : "");
+    }
+
+    async function loadLatestDeltaMcpLog() {
+      const statusEl = document.getElementById("mcp-status");
+      try {
+        const res = await fetch(`${DB_URL}/delta_mcp_logs.json?orderBy="$key"&limitToLast=1`);
+        const data = await res.json();
+        if (!data) {
+          renderLog(INITIAL_DELTA_LOG);
+          statusEl.textContent = "No Firebase logs yet — showing 08:48 snapshot.";
+          return;
+        }
+        const latest = Object.values(data)[0];
+        renderLog(latest);
+        statusEl.textContent = "Synced from Firebase delta_mcp_logs.";
+      } catch (e) {
+        renderLog(INITIAL_DELTA_LOG);
+        statusEl.textContent = "Fetch failed — showing local 08:48 snapshot.";
+      }
+    }
+
+    async function seedInitialLog() {
+      const statusEl = document.getElementById("mcp-status");
+      try {
+        const res = await fetch(`${DB_URL}/delta_mcp_logs/2026-12-29_0848.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(INITIAL_DELTA_LOG)
+        });
+        statusEl.textContent = res.ok ? "Saved 2026-12-29_0848 to Firebase." : "Firebase write rejected.";
+      } catch (e) {
+        statusEl.textContent = "Error pushing to Firebase.";
+      }
+    }
+
+    loadLatestDeltaMcpLog();
+  </script>
+</body>
+</html>
