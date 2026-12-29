@@ -361,7 +361,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             base_dir = os.path.dirname(os.path.abspath(__file__))
-            if self.path.startswith("/avatar.jpg"):
+            req_path = self.path.split("?", 1)[0]
+
+            if req_path == "/avatar.jpg":
                 img_path = os.path.join(base_dir, "avatar.jpg")
                 if os.path.exists(img_path):
                     with open(img_path, "rb") as f:
@@ -371,6 +373,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     self.end_headers()
                     self.wfile.write(content)
                     return
+
+            if req_path == "/delta-mcp.html":
+                mcp_path = os.path.join(base_dir, "delta-mcp.html")
+                if os.path.exists(mcp_path):
+                    with open(mcp_path, "rb") as f:
+                        content = f.read()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.end_headers()
+                    self.wfile.write(content)
+                else:
+                    self.send_response(404)
+                    self.send_header("Content-Type", "text/plain; charset=utf-8")
+                    self.end_headers()
+                    self.wfile.write(b"delta-mcp.html not found")
+                return
 
             html_path = os.path.join(base_dir, "index.html")
             if os.path.exists(html_path):
