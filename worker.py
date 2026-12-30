@@ -655,15 +655,20 @@ class DashboardHandler(BaseHTTPRequestHandler):
             req_path = self.path.split("?", 1)[0]
 
             if req_path == "/avatar.jpg":
-                img_path = os.path.join(base_dir, "avatar.jpg")
-                if os.path.exists(img_path):
-                    with open(img_path, "rb") as f:
-                        content = f.read()
-                    self.send_response(200)
-                    self.send_header("Content-Type", "image/jpeg")
-                    self.end_headers()
-                    self.wfile.write(content)
-                    return
+                for fname, ctype in [("avatar.jpg", "image/jpeg"), ("avatar.jpeg", "image/jpeg"), ("avatar.png", "image/png")]:
+                    img_path = os.path.join(base_dir, fname)
+                    if os.path.exists(img_path):
+                        with open(img_path, "rb") as f:
+                            content = f.read()
+                        self.send_response(200)
+                        self.send_header("Content-Type", ctype)
+                        self.send_header("Cache-Control", "no-cache")
+                        self.end_headers()
+                        self.wfile.write(content)
+                        return
+                self.send_response(404)
+                self.end_headers()
+                return
 
             if req_path == "/delta-mcp.html":
                 mcp_path = os.path.join(base_dir, "delta-mcp.html")
