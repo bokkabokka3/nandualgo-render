@@ -15,6 +15,7 @@ BINANCE_BASE = os.getenv("BINANCE_BASE", "https://data-api.binance.vision/api/v3
 
 BTC_SYMBOL = "BTCUSDT"
 BTC_INTERVAL = "4h"
+BTC_15M_INTERVAL = "15m"
 
 GOLD_SYMBOL = "PAXGUSDT"
 GOLD_INTERVAL = "1h"
@@ -114,6 +115,17 @@ def ema_series(values, period):
         out[i] = values[i] * k + out[i - 1] * (1.0 - k)
     return out
 
+def sma_series(values, period):
+    out = [None] * len(values)
+    if len(values) < period:
+        return out
+    s = sum(values[:period])
+    out[period - 1] = s / period
+    for i in range(period, len(values)):
+        s += values[i] - values[i - period]
+        out[i] = s / period
+    return out
+
 def atr_series(candles, period=14):
     out = [None] * len(candles)
     if len(candles) <= period:
@@ -132,7 +144,7 @@ def atr_series(candles, period=14):
     return out
 
 # ==============================================================================
-# 4. ENGINE 1 (BTC 4H - run_b9 Trail 3.5) & ENGINE 2 (GOLD 1H - EMA 21/50+200)
+# 4. ENGINE 1 (BTC 4H), ENGINE 2 (GOLD 1H), ENGINE 3 (BTC 15M E200)
 # ==============================================================================
 def run_b9_audit_score(candles_4h, ext_mult=0.45, sl_mult=1.6, trail_mult=3.5, lb=20):
     if len(candles_4h) < max(220, lb + 10):
@@ -287,6 +299,58 @@ def analyze_gold():
     firebase_put("scanner/PAXGUSDT_4h", payload)
     return payload
 
+def analyze_btc_15m():
+    """Engine 3: Exact E200_TP2.0_SL1.8 strategy on BTCUSDT 15M (10x)."""
+    cs = fetch_klines(BTC_SYMBOL, BTC_15M_INTERVAL, limit=400)
+    closes = [x["c"] for x in cs]
+    vols = [x["v"] for x in cs]
+    e9 = ema_series(closes, 9)
+    e21 = ema_series(closes, 21)
+    e50 = ema_series(closes, 50)
+    e200 = ema_series(closes, 200)
+    vma20 = sma_series(vols, 20)
+    atrs = atr_series(cs, 14)
+
+    i = len(cs) - 2
+    c = cs[i]
+    atr_val = atrs[i] or 0.0
+    vol_ratio = (c["v"] / vma20[i]) if (vma20[i] and vma20[i] > 0) else 1.0
+
+    signal = "HOLD"
+    if None not in (e9[i], e21[i], e50[i], e200[i], e9[i - 1], e21[i - 1]) and atr_val > 0:
+        cross_up = e9[i - 1] <= e21[i - 1] and e9[i] > e21[i]
+        cross_dn = e9[i - 1] >= e21[i - 1] and e9[i] < e21[i]
+        if cross_up and c["c"] > e50[i] and c["c"] > e200[i] and vol_ratio >= 1.3:
+            signal = "BUY"
+        elif cross_dn and c["c"] < e50[i] and c["c"] < e200[i] and vol_ratio >= 1.3:
+            signal = "SELL"
+
+    entry_px = cs[-1]["c"]
+    sl = round(entry_px - 1.8 * atr_val, 2) if signal == "BUY" else round(entry_px + 1.8 * atr_val, 2) if signal == "SELL" else None
+    tp = round(entry_px + 2.0 * atr_val, 2) if signal == "BUY" else round(entry_px - 2.0 * atr_val, 2) if signal == "SELL" else None
+
+    payload = {
+        "symbol": BTC_SYMBOL,
+        "interval": BTC_15M_INTERVAL,
+        "engine": "BTC_15M_E200",
+        "close": round(entry_px, 2),
+        "ema9": round(e9[i] or 0.0, 2),
+        "ema21": round(e21[i] or 0.0, 2),
+        "ema50": round(e50[i] or 0.0, 2),
+        "ema200": round(e200[i] or 0.0, 2),
+        "atr14": round(atr_val, 2),
+        "vol_ratio": round(vol_ratio, 2),
+        "score": 1.65,
+        "signal": signal,
+        "sl": sl,
+        "tp": tp,
+        "trail_mult": 0.0,
+        "max_hold": 96,
+        "updated_at": int(time.time()),
+    }
+    firebase_put("scanner/BTCUSDT_15m", payload)
+    return payload
+
 # ==============================================================================
 # 5. $500 10x LEVERAGE + AVERAGE-IN (DCA) + SMART SLOT ROTATION + STREAK PAUSE
 # ==============================================================================
@@ -295,7 +359,7 @@ def _calc_pnl_net(pos, exit_price):
     fees = (pos["entry"] + exit_price) * FEE_RATE * pos["size"]
     return gross - fees
 
-def update_paper_bot(btc, gold):
+def update_paper_bot(btc, gold, btc_15m=None):
     now = int(time.time())
     state = firebase_get("paper_trade/state") or {}
     balance = float(state.get("balance", BOT_BUDGET_USD))
@@ -309,6 +373,10 @@ def update_paper_bot(btc, gold):
     prices = {BTC_SYMBOL: btc["close"], GOLD_SYMBOL: gold["close"]}
     atrs = {BTC_SYMBOL: btc["atr14"], GOLD_SYMBOL: gold["atr14"]}
     engines_map = {BTC_SYMBOL: btc, GOLD_SYMBOL: gold}
+    if btc_15m:
+        prices["BTCUSDT_15M"] = btc_15m["close"]
+        atrs["BTCUSDT_15M"] = btc_15m["atr14"]
+        engines_map["BTCUSDT_15M"] = btc_15m
 
     # 1. Average-in (DCA with 10x leverage) + trailing stop + SL/TP exits
     remaining = []
@@ -393,7 +461,8 @@ def update_paper_bot(btc, gold):
         return
 
     # 3. Scan signals & slot rotation
-    candidates = [d for d in (btc, gold) if d.get("signal") in ("BUY", "SELL")]
+    all_engines = [btc, gold] + ([btc_15m] if btc_15m else [])
+    candidates = [d for d in all_engines if d.get("signal") in ("BUY", "SELL")]
     candidates.sort(key=lambda x: float(x.get("score", 1.0)), reverse=True)
 
     for data in candidates:
@@ -567,13 +636,14 @@ def worker_loop():
         try:
             btc = analyze_btc()
             gold = analyze_gold()
-            update_paper_bot(btc, gold)
+            btc_15m = analyze_btc_15m()
+            update_paper_bot(btc, gold, btc_15m)
             now = time.time()
             if now - _LAST_NEWS_TS >= NEWS_INTERVAL_SEC:
                 fetch_rss_sentiment("https://cointelegraph.com/rss/tag/bitcoin", "news/latest")
                 fetch_rss_sentiment("https://news.google.com/rss/search?q=gold+price+XAUUSD&hl=en-US&gl=US&ceid=US:en", "news/gold")
                 _LAST_NEWS_TS = now
-            print(f"[SYNC OK] BTC:${btc['close']} ({btc['signal']}) | GOLD:${gold['close']} ({gold['signal']})", flush=True)
+            print(f"[SYNC OK] BTC4H:${btc['close']} ({btc['signal']}) | BTC15M:${btc_15m['close']} ({btc_15m['signal']}) | GOLD:${gold['close']} ({gold['signal']})", flush=True)
         except Exception as e:
             print(f"[LOOP ERROR] {e}", flush=True)
         time.sleep(SCAN_INTERVAL_SEC)
