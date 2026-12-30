@@ -15,10 +15,11 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 FIREBASE_BASE = os.getenv("FIREBASE_BASE", "https://nandu-algo-default-rtdb.firebaseio.com").rstrip("/")
 BINANCE_BASE = os.getenv("BINANCE_BASE", "https://data-api.binance.vision/api/v3/klines")
 
-# Delta Exchange API Configuration
-DELTA_API_KEY = os.getenv("DELTA_API_KEY", "").strip()
-DELTA_API_SECRET = os.getenv("DELTA_API_SECRET", "").strip()
-DELTA_BASE_URL = os.getenv("DELTA_BASE_URL", "https://cdn-ind.testnet.deltaex.org").rstrip("/")
+# CoinDCX Futures API Configuration + Static Proxy Support
+COINDCX_API_KEY = os.getenv("COINDCX_API_KEY", "").strip()
+COINDCX_API_SECRET = os.getenv("COINDCX_API_SECRET", "").strip()
+COINDCX_BASE_URL = os.getenv("COINDCX_BASE_URL", "https://api.coindcx.com").rstrip("/")
+COINDCX_PROXY_URL = os.getenv("COINDCX_PROXY_URL", "").strip()
 LIVE_TRADING = os.getenv("LIVE_TRADING", "false").lower() in ("1", "true", "yes")
 
 BTC_SYMBOL = "BTCUSDT"
@@ -65,13 +66,12 @@ BEAR_WORDS = [
 _TRANSLATE_CACHE = {}
 _TRANSLATE_COOLDOWN_UNTIL = {"google": 0, "mymemory": 0}
 _LAST_NEWS_TS = 0
-_DELTA_PRODUCTS_CACHE = {}
 
 # ==============================================================================
-# 2. HTTP, FIREBASE & DELTA EXCHANGE API HELPERS
+# 2. HTTP, FIREBASE & COINDCX FUTURES API HELPERS
 # ==============================================================================
 def fetch_json(url, timeout=15):
-    req = urllib.request.Request(url, headers={"User-Agent": "NanduAlgoRender/3.3"})
+    req = urllib.request.Request(url, headers={"User-Agent": "NanduAlgoRender/4.0"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -89,7 +89,7 @@ def firebase_put(path, data):
             f"{FIREBASE_BASE}/{path}.json",
             data=body,
             method="PUT",
-            headers={"Content-Type": "application/json", "User-Agent": "NanduAlgoRender/3.3"}
+            headers={"Content-Type": "application/json", "User-Agent": "NanduAlgoRender/4.0"}
         )
         with urllib.request.urlopen(req, timeout=15) as resp:
             return resp.status
@@ -97,70 +97,63 @@ def firebase_put(path, data):
         print(f"[FB PUT ERROR] {path}: {e}", flush=True)
         return None
 
-def _delta_sign(method, path, query_string, payload_str, timestamp):
-    message = method + timestamp + path + query_string + payload_str
+def _coindcx_sign(json_body_str):
     return hmac.new(
-        DELTA_API_SECRET.encode("utf-8"),
-        message.encode("utf-8"),
+        COINDCX_API_SECRET.encode("utf-8"),
+        json_body_str.encode("utf-8"),
         hashlib.sha256
     ).hexdigest()
 
-def delta_get_product_id(symbol):
-    delta_sym = "BTCUSD" if "BTC" in symbol else ("PAXGUSD" if "PAXG" in symbol else symbol)
-    if delta_sym in _DELTA_PRODUCTS_CACHE:
-        return _DELTA_PRODUCTS_CACHE[delta_sym]
-    try:
-        res = fetch_json(f"{DELTA_BASE_URL}/v2/products")
-        for prod in res.get("result", []):
-            s = prod.get("symbol", "")
-            if s:
-                _DELTA_PRODUCTS_CACHE[s] = prod.get("id")
-        return _DELTA_PRODUCTS_CACHE.get(delta_sym)
-    except Exception as e:
-        print(f"[DELTA PRODUCT ERROR] {symbol}: {e}", flush=True)
-        return None
+def place_coindcx_order(symbol, side, size_usd, entry_price, reduce_only=False):
+    pair = "B-PAXG_USDT" if "PAXG" in symbol else "B-BTC_USDT"
+    qty = round(max(0.001, size_usd / max(1.0, entry_price)), 3)
 
-def place_delta_order(symbol, side, size_usd, entry_price, reduce_only=False):
     if not LIVE_TRADING:
-        print(f"[DELTA DRY] {side} {symbol} ~${size_usd:.2f} @ ${entry_price:.2f} (reduce_only={reduce_only})", flush=True)
+        print(f"[COINDCX DRY] {side.upper()} {pair} qty={qty} (~${size_usd:.2f} @ ${entry_price:.2f}, reduce_only={reduce_only})", flush=True)
         return None
-    if not DELTA_API_KEY or not DELTA_API_SECRET:
-        print("[DELTA ERROR] Missing DELTA_API_KEY or DELTA_API_SECRET in Render Env!", flush=True)
-        return None
-    product_id = delta_get_product_id(symbol)
-    if not product_id:
-        print(f"[DELTA ERROR] Product ID not found for {symbol}", flush=True)
+    if not COINDCX_API_KEY or not COINDCX_API_SECRET:
+        print("[COINDCX ERROR] Missing COINDCX_API_KEY or COINDCX_API_SECRET in Render Env!", flush=True)
         return None
 
-    qty = max(1, int(size_usd / max(1.0, entry_price) * 1000)) if "BTC" in symbol else max(1, int(size_usd / max(1.0, entry_price)))
     payload = {
-        "product_id": product_id,
-        "size": qty,
-        "side": side.lower(),
-        "order_type": "market_order",
-        "reduce_only": reduce_only,
+        "timestamp": int(round(time.time() * 1000)),
+        "order": {
+            "side": side.lower(),
+            "pair": pair,
+            "order_type": "market_order",
+            "total_quantity": qty,
+            "leverage": int(LEVERAGE),
+            "notification": "no_notification",
+            "time_in_force": "immediate_or_cancel",
+            "hidden": False,
+            "post_only": False,
+        }
     }
-    payload_str = json.dumps(payload, separators=(",", ":"))
-    path = "/v2/orders"
-    ts = str(int(time.time()))
-    sig = _delta_sign("POST", path, "", payload_str, ts)
-
+    json_body = json.dumps(payload, separators=(",", ":"))
+    sig = _coindcx_sign(json_body)
     headers = {
         "Content-Type": "application/json",
-        "Accept": "application/json",
-        "api-key": DELTA_API_KEY,
-        "timestamp": ts,
-        "signature": sig,
-        "User-Agent": "NanduAlgoRender/3.3",
+        "X-AUTH-APIKEY": COINDCX_API_KEY,
+        "X-AUTH-SIGNATURE": sig,
+        "User-Agent": "NanduAlgoRender/4.0",
     }
+
+    url = f"{COINDCX_BASE_URL}/exchange/v1/derivatives/futures/orders/create"
+    req = urllib.request.Request(url, data=json_body.encode("utf-8"), method="POST", headers=headers)
+
     try:
-        req = urllib.request.Request(f"{DELTA_BASE_URL}{path}", data=payload_str.encode("utf-8"), method="POST", headers=headers)
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        if COINDCX_PROXY_URL:
+            proxy_handler = urllib.request.ProxyHandler({"http": COINDCX_PROXY_URL, "https": COINDCX_PROXY_URL})
+            opener = urllib.request.build_opener(proxy_handler)
+            resp = opener.open(req, timeout=20)
+        else:
+            resp = urllib.request.urlopen(req, timeout=20)
+        with resp:
             out = json.loads(resp.read().decode("utf-8"))
-            print(f"[DELTA ORDER OK] {side} {symbol} qty={qty}: {out.get('success')}", flush=True)
+            print(f"[COINDCX ORDER OK] {side.upper()} {pair} qty={qty}: {out}", flush=True)
             return out
     except Exception as e:
-        print(f"[DELTA ORDER ERROR] {symbol} {side}: {e}", flush=True)
+        print(f"[COINDCX ORDER ERROR] {pair} {side}: {e}", flush=True)
         return None
 
 # ==============================================================================
@@ -428,7 +421,7 @@ def analyze_btc_15m():
     return payload
 
 # ==============================================================================
-# 5. $500 10x LEVERAGE + DCA + PYRAMIDING + SMART SLOT ROTATION + DELTA API
+# 5. $500 10x LEVERAGE + DCA + PYRAMIDING + SMART SLOT ROTATION + COINDCX API
 # ==============================================================================
 def _calc_pnl_net(pos, exit_price):
     gross = (exit_price - pos["entry"]) * pos["size"] if pos["side"] == "BUY" else (pos["entry"] - exit_price) * pos["size"]
@@ -502,7 +495,7 @@ def update_paper_bot(btc, gold, btc_15m=None):
                     if eng_data.get("tp") is not None:
                         p["tp"] = eng_data["tp"]
                     last_action = f"AVG #{p['tranches']} {sym} {side} {lev:.0f}x @ ${avg_entry:.2f}"
-                place_delta_order(sym, side, add_notional, cur, reduce_only=False)
+                place_coindcx_order(sym, side, add_notional, cur, reduce_only=False)
 
         sl = p.get("sl")
         tp = p.get("tp")
@@ -513,7 +506,7 @@ def update_paper_bot(btc, gold, btc_15m=None):
             pnl = _calc_pnl_net(p, exit_px)
             balance += pnl
             close_side = "SELL" if side == "BUY" else "BUY"
-            place_delta_order(sym, close_side, float(p.get("notional_usd", 0.0)), exit_px, reduce_only=True)
+            place_coindcx_order(sym, close_side, float(p.get("notional_usd", 0.0)), exit_px, reduce_only=True)
             reason = "TP Hit" if hit_tp else "Trail/SL Hit"
             if pnl < 0:
                 streak_losses += 1
@@ -536,6 +529,7 @@ def update_paper_bot(btc, gold, btc_15m=None):
             "paused_until": paused_until,
             "dry_run": DRY_RUN,
             "live_trading": LIVE_TRADING,
+            "broker": "CoinDCX",
             "last_action": f"Paused ({streak_losses} losses)",
             "updated_at": now,
         })
@@ -579,7 +573,7 @@ def update_paper_bot(btc, gold, btc_15m=None):
                 realized = _calc_pnl_net(old_p, old_px)
                 balance += realized
                 close_side = "SELL" if old_p["side"] == "BUY" else "BUY"
-                place_delta_order(old_p["symbol"], close_side, float(old_p.get("notional_usd", 0.0)), old_px, reduce_only=True)
+                place_coindcx_order(old_p["symbol"], close_side, float(old_p.get("notional_usd", 0.0)), old_px, reduce_only=True)
                 if realized < 0:
                     streak_losses += 1
                     if streak_losses >= MAX_CONSECUTIVE_LOSSES:
@@ -615,7 +609,7 @@ def update_paper_bot(btc, gold, btc_15m=None):
                 "tp": data["tp"],
                 "opened_at": now,
             })
-            place_delta_order(sym, sig, first_notional, entry, reduce_only=False)
+            place_coindcx_order(sym, sig, first_notional, entry, reduce_only=False)
             last_action = f"AVG #1 {sym} {sig} {LEVERAGE:.0f}x Margin ${first_margin:.0f} (Size ${first_notional:.0f}) @ ${entry:.2f}"
 
     firebase_put("paper_trade/state", {
@@ -627,6 +621,7 @@ def update_paper_bot(btc, gold, btc_15m=None):
         "paused_until": paused_until,
         "dry_run": DRY_RUN,
         "live_trading": LIVE_TRADING,
+        "broker": "CoinDCX",
         "last_action": last_action,
         "updated_at": now,
     })
@@ -727,7 +722,7 @@ def worker_loop():
                 fetch_rss_sentiment("https://cointelegraph.com/rss/tag/bitcoin", "news/latest")
                 fetch_rss_sentiment("https://news.google.com/rss/search?q=gold+price+XAUUSD&hl=en-US&gl=US&ceid=US:en", "news/gold")
                 _LAST_NEWS_TS = now
-            print(f"[SYNC OK] BTC4H:${btc['close']} ({btc['signal']}) | BTC15M:${btc_15m['close']} ({btc_15m['signal']}) | GOLD:${gold['close']} ({gold['signal']}) | LIVE={LIVE_TRADING}", flush=True)
+            print(f"[SYNC OK] BTC4H:${btc['close']} ({btc['signal']}) | BTC15M:${btc_15m['close']} ({btc_15m['signal']}) | GOLD:${gold['close']} ({gold['signal']}) | BROKER=CoinDCX | LIVE={LIVE_TRADING}", flush=True)
         except Exception as e:
             print(f"[LOOP ERROR] {e}", flush=True)
         time.sleep(SCAN_INTERVAL_SEC)
@@ -768,22 +763,6 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
 
-            if req_path == "/delta-mcp.html":
-                mcp_path = os.path.join(base_dir, "delta-mcp.html")
-                if os.path.exists(mcp_path):
-                    with open(mcp_path, "rb") as f:
-                        content = f.read()
-                    self.send_response(200)
-                    self.send_header("Content-Type", "text/html; charset=utf-8")
-                    self.end_headers()
-                    self.wfile.write(content)
-                else:
-                    self.send_response(404)
-                    self.send_header("Content-Type", "text/plain; charset=utf-8")
-                    self.end_headers()
-                    self.wfile.write(b"delta-mcp.html not found")
-                return
-
             html_path = os.path.join(base_dir, "index.html")
             if os.path.exists(html_path):
                 with open(html_path, "rb") as f:
@@ -809,6 +788,6 @@ if __name__ == "__main__":
     t = threading.Thread(target=worker_loop, daemon=True)
     t.start()
     port = int(os.environ.get("PORT", 10000))
-    print(f"Starting Nandu Algo Dashboard & Worker on port {port}...", flush=True)
+    print(f"Starting Nandu Algo Dashboard & Worker (CoinDCX) on port {port}...", flush=True)
     server = HTTPServer(("0.0.0.0", port), DashboardHandler)
     server.serve_forever()
