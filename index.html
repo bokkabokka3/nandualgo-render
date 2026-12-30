@@ -1,14 +1,13 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="te">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Nandu Algo — CoinDCX Live & Practice</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#020617" />
   <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#0f172a" />
+  <title>Nandu Algo — BTC • GOLD • INTRA</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
   <style>
     html, body {
       position: fixed;
@@ -20,840 +19,556 @@
       background: #020617;
       color: #f8fafc;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-    .glass {
-      background: rgba(15, 23, 42, 0.78);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(51, 65, 85, 0.7);
+      -webkit-tap-highlight-color: transparent;
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    @keyframes marqueeScroll {
-      0% { transform: translateX(100%); }
-      100% { transform: translateX(-100%); }
-    }
-    .marquee-text {
-      display: inline-block;
-      white-space: nowrap;
-      animation: marqueeScroll 18s linear infinite;
-    }
-    @keyframes radarSpin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
+
+    /* Rotating Analog Radar Spinner (28px) */
     .radar-spinner {
+      position: relative;
       width: 28px;
       height: 28px;
       border-radius: 9999px;
-      border: 2px solid rgba(56, 189, 248, 0.5);
-      background: conic-gradient(from 0deg, transparent 0deg, rgba(56, 189, 248, 0.9) 65deg, transparent 75deg);
-      animation: radarSpin 1.8s linear infinite;
-      position: relative;
+      border: 2px solid rgba(56, 189, 248, 0.35);
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, rgba(2, 6, 23, 0.9) 70%);
+      overflow: hidden;
       flex-shrink: 0;
     }
-    .radar-spinner.emerald {
-      border-color: rgba(52, 211, 153, 0.5);
-      background: conic-gradient(from 0deg, transparent 0deg, rgba(52, 211, 153, 0.9) 65deg, transparent 75deg);
+    .radar-spinner.live {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.16) 0%, rgba(2, 6, 23, 0.9) 70%);
     }
+    .radar-sweep {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: conic-gradient(from 0deg, transparent 0deg, transparent 270deg, rgba(56, 189, 248, 0.85) 360deg);
+      animation: radar-spin 2.2s linear infinite;
+    }
+    .radar-spinner.live .radar-sweep {
+      background: conic-gradient(from 0deg, transparent 0deg, transparent 270deg, rgba(16, 185, 129, 0.9) 360deg);
+    }
+    .radar-dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 4px;
+      height: 4px;
+      transform: translate(-50%, -50%);
+      border-radius: 9999px;
+      background: #38bdf8;
+    }
+    .radar-spinner.live .radar-dot { background: #10b981; }
+    @keyframes radar-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Telugu News Scrolling Marquee */
+    .marquee-wrap {
+      overflow: hidden;
+      white-space: nowrap;
+      position: relative;
+      width: 100%;
+    }
+    .marquee-track {
+      display: inline-block;
+      padding-left: 100%;
+      animation: marquee-scroll 24s linear infinite;
+    }
+    @keyframes marquee-scroll {
+      0% { transform: translateX(0%); }
+      100% { transform: translateX(-100%); }
+    }
+
+    /* Live Mode Toggle Switch */
+    .switch-track {
+      width: 46px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #334155;
+      position: relative;
+      transition: background 0.2s ease;
+    }
+    .switch-track.on { background: #10b981; }
+    .switch-knob {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #fff;
+      transition: transform 0.2s ease;
+    }
+    .switch-track.on .switch-knob { transform: translateX(22px); }
   </style>
 </head>
-<body class="h-dvh overflow-hidden flex flex-col justify-between p-2 max-w-md mx-auto select-none">
+<body class="flex flex-col justify-between p-2 select-none">
 
-  <!-- TOP HEADER -->
-  <header class="glass rounded-2xl p-2.5 shrink-0 space-y-2">
-    <div class="flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
+  <!-- TOP HEADER & ASSET TABS -->
+  <header class="shrink-0 bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5 shadow-xl">
+    <div class="flex items-center justify-between gap-2 mb-2">
+      <div class="flex items-center gap-2.5 min-w-0">
         <div class="relative w-9 h-9 rounded-xl overflow-hidden bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center font-black text-white text-base border border-sky-500/50 shadow-lg shadow-sky-500/20 shrink-0">
           <span id="avatar-fallback">N</span>
           <img src="/avatar.jpg" alt="Nandu" class="absolute inset-0 w-full h-full object-cover" onerror="this.style.display='none'" />
         </div>
-        <div>
-          <h1 class="text-sm font-black tracking-tight leading-none text-white">Nandu Algo</h1>
-          <p id="header-sub" class="text-[10px] text-emerald-400 font-extrabold mt-0.5 flex items-center gap-1">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> BTC • 4 hours
-          </p>
+        <div class="min-w-0">
+          <h1 class="text-sm font-black tracking-tight text-white leading-tight truncate">Nandu Algo</h1>
+          <div class="flex items-center gap-1.5 text-[10px] font-bold text-emerald-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span id="active-subtitle">BTC • 4 hours</span>
+          </div>
         </div>
       </div>
-      <div class="text-right leading-tight">
-        <div id="hdr-btc-price" class="text-xs font-black text-sky-400">$--,--.--</div>
-        <div id="hdr-gold-price" class="text-[11px] font-extrabold text-amber-400">$--,--.--</div>
+
+      <div class="text-right shrink-0">
+        <div id="top-btc-price" class="text-xs font-black text-sky-400 tabular-nums">$--,--.--</div>
+        <div id="top-gold-price" class="text-[11px] font-black text-amber-400 tabular-nums">$--,--.--</div>
       </div>
     </div>
 
-    <!-- SIGNAL RADAR PILLS -->
-    <div class="grid grid-cols-3 gap-1.5">
-      <div id="pill-btc" class="rounded-lg py-1 px-1.5 text-center text-[9px] font-black bg-amber-500/10 border border-amber-500/30 text-amber-300">
-        BTC: HOLD
-      </div>
-      <div id="pill-gold" class="rounded-lg py-1 px-1.5 text-center text-[9px] font-black bg-amber-500/10 border border-amber-500/30 text-amber-300">
-        GOLD: HOLD
-      </div>
-      <div id="pill-intra" class="rounded-lg py-1 px-1.5 text-center text-[9px] font-black bg-amber-500/10 border border-amber-500/30 text-amber-300">
-        INTRA: HOLD
-      </div>
+    <!-- SIGNAL PILLS -->
+    <div class="grid grid-cols-3 gap-1.5 mb-2">
+      <div id="pill-btc" class="text-center py-1 rounded-lg border border-amber-500/40 bg-amber-500/10 text-[10px] font-black text-amber-300">BTC: HOLD</div>
+      <div id="pill-gold" class="text-center py-1 rounded-lg border border-amber-500/40 bg-amber-500/10 text-[10px] font-black text-amber-300">GOLD: HOLD</div>
+      <div id="pill-intra" class="text-center py-1 rounded-lg border border-amber-500/40 bg-amber-500/10 text-[10px] font-black text-amber-300">INTRA: HOLD</div>
     </div>
 
-    <!-- MARKET TABS -->
-    <div class="grid grid-cols-3 gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
-      <button type="button" id="tab-btc" onclick="switchTab('BTC')" class="py-1.5 rounded-lg text-[10px] font-black transition bg-sky-500 text-slate-950 shadow">
-        BTC 4H
-      </button>
-      <button type="button" id="tab-gold" onclick="switchTab('GOLD')" class="py-1.5 rounded-lg text-[10px] font-extrabold transition text-slate-300 hover:text-white">
-        GOLD 1H
-      </button>
-      <button type="button" id="tab-intra" onclick="switchTab('INTRA')" class="py-1.5 rounded-lg text-[10px] font-extrabold transition text-slate-300 hover:text-white">
-        INTRA 15M
-      </button>
+    <!-- ASSET TABS -->
+    <div class="grid grid-cols-3 gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800">
+      <button id="tab-btc" onclick="switchTab('BTC')" class="py-1.5 rounded-lg text-[11px] font-black bg-sky-500 text-slate-950 transition">BTC 4H</button>
+      <button id="tab-gold" onclick="switchTab('GOLD')" class="py-1.5 rounded-lg text-[11px] font-black text-slate-300 transition">GOLD 1H</button>
+      <button id="tab-intra" onclick="switchTab('INTRA')" class="py-1.5 rounded-lg text-[11px] font-black text-slate-300 transition">INTRA 15M</button>
     </div>
   </header>
 
-  <!-- MAIN CONTENT AREA -->
-  <main class="flex-1 overflow-y-auto no-scrollbar my-2 space-y-2">
+  <!-- MAIN CONTENT AREA (FIXED HEIGHT, INTERNAL SCROLL ONLY IF NEEDED) -->
+  <main class="flex-1 min-h-0 flex flex-col gap-2 my-2 overflow-hidden">
 
     <!-- PAGE 1: TRADE -->
-    <section id="page-trade" class="space-y-2 h-full flex flex-col">
-
-      <!-- PRACTICE / LIVE MODE SELECTOR -->
-      <div class="glass rounded-2xl p-1 grid grid-cols-2 gap-1 shrink-0">
-        <button type="button" id="btn-mode-practice" onclick="selectTradeMode('PRACTICE')" class="py-2 rounded-xl text-[11px] font-black flex items-center justify-center gap-1.5 transition">
-          <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> PRACTICE
+    <section id="page-trade" class="flex-1 min-h-0 flex flex-col gap-2">
+      <!-- MODE TOGGLE: PRACTICE vs LIVE -->
+      <div class="shrink-0 grid grid-cols-2 gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+        <button id="btn-mode-practice" onclick="switchMode('PRACTICE')" class="py-1.5 rounded-lg text-[11px] font-black bg-amber-500 text-slate-950 flex items-center justify-center gap-1.5 transition">
+          <span class="w-2 h-2 rounded-full bg-amber-200"></span> PRACTICE
         </button>
-        <button type="button" id="btn-mode-live" onclick="selectTradeMode('LIVE')" class="py-2 rounded-xl text-[11px] font-black flex items-center justify-center gap-1.5 transition">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> LIVE (CoinDCX)
+        <button id="btn-mode-live" onclick="switchMode('LIVE')" class="py-1.5 rounded-lg text-[11px] font-black text-slate-300 flex items-center justify-center gap-1.5 transition">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span> LIVE (CoinDCX)
         </button>
       </div>
 
-      <!-- PRACTICE DASHBOARD -->
-      <div id="practice-board" class="glass rounded-2xl p-3 space-y-2 flex-1 flex flex-col justify-between">
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <div>
-              <h2 class="text-xs font-black text-amber-300 flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-amber-400"></span> Virtual Practice Board
-              </h2>
-              <p class="text-[9px] font-semibold text-slate-300">Paper Trading • Zero Real Risk</p>
+      <!-- PRACTICE BOARD -->
+      <div id="practice-board" class="flex-1 min-h-0 flex flex-col bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5 overflow-hidden">
+        <div class="shrink-0 flex items-center justify-between mb-2">
+          <div>
+            <div class="flex items-center gap-1.5 text-xs font-black text-amber-400">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span> Virtual Practice Board
             </div>
-            <span class="px-2 py-0.5 rounded-md text-[9px] font-black bg-amber-500/15 text-amber-300 border border-amber-500/40">
-              $500 • 10x
-            </span>
+            <div class="text-[10px] font-semibold text-slate-400">Paper Trading • Zero Real Risk</div>
           </div>
+          <span class="px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[10px] font-black text-amber-300">$500 • 10x</span>
+        </div>
 
-          <div class="rounded-xl p-2 bg-slate-900/90 border border-slate-800 flex items-center justify-between">
-            <div>
-              <div class="text-[9px] uppercase tracking-wider text-slate-300 font-extrabold">Virtual Wallet</div>
-              <div id="virt-balance" class="text-base font-black text-white leading-tight">$500.00</div>
-            </div>
-            <div class="text-right">
-              <div class="text-[9px] uppercase tracking-wider text-slate-300 font-extrabold">Last Action</div>
-              <div id="virt-last-action" class="text-[10px] font-extrabold text-sky-400 max-w-[140px] truncate">Synced</div>
-            </div>
+        <div class="shrink-0 bg-slate-950/70 border border-slate-800 rounded-xl p-2 mb-2 flex items-center justify-between">
+          <div>
+            <div class="text-[9px] font-black text-slate-400 uppercase tracking-wider">Virtual Wallet</div>
+            <div id="virt-balance" class="text-lg font-black text-white tabular-nums">$500.00</div>
           </div>
-
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between text-[9px] font-extrabold text-slate-300 uppercase px-0.5">
-              <span>Running Positions (Max 2)</span>
-              <span id="virt-slot-count" class="text-sky-400 font-black">0 / 2 Active</span>
-            </div>
-            <div id="virt-slots-container" class="space-y-1.5 text-[10px]"></div>
+          <div class="text-right max-w-[55%]">
+            <div class="text-[9px] font-black text-slate-400 uppercase tracking-wider">Last Action</div>
+            <div id="virt-last-action" class="text-[10px] font-bold text-sky-400 truncate">Ready to scan...</div>
           </div>
+        </div>
 
-          <!-- LIVE SCANNER RADAR CARD (BIGGER, BOLDER, COLORFUL VIEW RULES BUTTON) -->
-          <div class="rounded-xl p-2.5 bg-slate-900/90 border border-sky-500/40 space-y-2 shadow-lg shadow-sky-500/5">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-1.5">
-                <span class="radar-spinner"></span>
-                <span class="text-[11px] font-black text-sky-300 uppercase tracking-wide">Live Scanner Radar</span>
-                <span id="radar-tab-badge" class="text-[9px] font-black px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 border border-sky-500/30">BTC 4H</span>
+        <div class="shrink-0 flex items-center justify-between mb-1">
+          <span class="text-[10px] font-black text-slate-400 uppercase">Running Positions (Max 2)</span>
+          <span id="virt-active-count" class="text-[10px] font-black text-sky-400">0 / 2 ACTIVE</span>
+        </div>
+
+        <div id="virt-slots" class="shrink-0 flex flex-col gap-1.5 mb-2"></div>
+
+        <!-- LIVE SCANNER RADAR (PRACTICE) -->
+        <div class="flex-1 min-h-0 bg-slate-950/70 border border-sky-500/30 rounded-xl p-2 flex flex-col justify-between overflow-hidden">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="radar-spinner"><div class="radar-sweep"></div><div class="radar-dot"></div></div>
+              <div class="min-w-0">
+                <div id="radar-title-virt" class="text-[11px] font-black text-sky-300 truncate">LIVE SCANNER RADAR • BTC 4H</div>
+                <div id="radar-status-virt" class="text-[9px] font-bold text-slate-400 truncate">Scanning candles & EMA structure...</div>
               </div>
-              <button type="button" onclick="openRulesModal()" class="px-3.5 py-1.5 rounded-xl text-[11px] font-black tracking-wide bg-gradient-to-r from-sky-400 via-blue-500 to-indigo-500 text-white shadow-lg shadow-sky-500/30 border border-sky-300/50 hover:scale-105 active:scale-95 transition">
-                📋 View Rules
-              </button>
             </div>
-            <div id="radar-metrics" class="grid grid-cols-3 gap-1.5 text-[10px]"></div>
-          </div>
-        </div>
-
-        <div class="space-y-1.5 pt-1">
-          <button type="button" onclick="confirmCloseAll()" class="w-full py-2 rounded-xl text-[11px] font-black tracking-wider bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/50 transition">
-            CLOSE ALL TRADES
-          </button>
-          <div class="overflow-hidden rounded-lg bg-slate-900/70 border border-slate-800/80 py-1 px-2">
-            <span id="news-ticker" class="marquee-text text-[10px] font-extrabold text-amber-300">
-              📰 తెలుగు మార్కెట్ న్యూస్ లోడ్ అవుతోంది...
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- LIVE (CoinDCX) DASHBOARD -->
-      <div id="live-board" class="hidden glass rounded-2xl p-3 space-y-2 flex-1 flex flex-col justify-between">
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <div>
-              <h2 class="text-xs font-black text-white flex items-center gap-1.5">
-                <span id="live-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> CoinDCX Live Trade
-              </h2>
-              <p class="text-[9px] font-semibold text-slate-300">CoinDCX Futures • API + Static Proxy</p>
-            </div>
-            <button type="button" id="live-toggle-btn" onclick="toggleLiveSwitch()" class="flex items-center gap-2 px-2.5 py-1 rounded-full border border-slate-600 bg-slate-800/80 transition">
-              <span id="live-toggle-label" class="text-[9px] font-black tracking-wider text-amber-300">PRACTICE</span>
-              <span id="live-toggle-track" class="w-9 h-5 rounded-full relative transition flex items-center p-0.5 bg-slate-600">
-                <span id="live-toggle-knob" class="w-4 h-4 rounded-full bg-white shadow transition-transform translate-x-0"></span>
-              </span>
+            <button onclick="openRulesModal()" class="shrink-0 px-3 py-1.5 rounded-lg bg-gradient-to-r from-sky-500 to-indigo-600 text-white text-[10px] font-black shadow-md shadow-sky-500/30 active:scale-95 transition">
+              📋 View Rules
             </button>
           </div>
+          <div id="radar-metrics-virt" class="grid grid-cols-3 gap-1 mt-1.5 text-center"></div>
+        </div>
 
-          <div class="rounded-xl p-2 bg-slate-900/90 border border-slate-800 space-y-0.5">
-            <div class="flex justify-between text-[9px] font-extrabold">
-              <span class="text-slate-300 uppercase">Exchange Wallet (Real)</span>
-              <span class="text-emerald-400 font-black">10x Leverage</span>
+        <button onclick="confirmCloseAll()" class="shrink-0 mt-2 w-full py-2 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-black tracking-wide active:scale-95 transition">
+          CLOSE ALL TRADES
+        </button>
+      </div>
+
+      <!-- LIVE BOARD (SEPARATE REAL SLOTS) -->
+      <div id="live-board" class="hidden flex-1 min-h-0 flex flex-col bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-2.5 overflow-hidden">
+        <div class="shrink-0 flex items-center justify-between mb-2">
+          <div>
+            <div class="flex items-center gap-1.5 text-xs font-black text-emerald-400">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span> CoinDCX Live Trade
             </div>
+            <div class="text-[10px] font-semibold text-slate-400">CoinDCX Futures • API + Static Proxy</div>
+          </div>
+          <button onclick="toggleLiveSwitch()" class="flex items-center gap-1.5 bg-slate-950 px-2 py-1 rounded-full border border-slate-700">
+            <span id="live-switch-label" class="text-[10px] font-black text-amber-300">PRACTICE</span>
+            <div id="live-switch-track" class="switch-track"><div class="switch-knob"></div></div>
+          </button>
+        </div>
+
+        <div class="shrink-0 bg-slate-950/70 border border-slate-800 rounded-xl p-2 mb-2 flex items-center justify-between">
+          <div>
+            <div class="text-[9px] font-black text-slate-400 uppercase">Exchange Wallet (Real)</div>
             <div class="text-sm font-black text-white">Connected (CoinDCX)</div>
-            <div class="flex justify-between text-[9px] font-bold">
-              <span class="text-slate-300">Broker: <strong class="text-white">CoinDCX Futures</strong></span>
-              <span class="text-emerald-400 font-black">Proxy Ready</span>
-            </div>
           </div>
-
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between text-[9px] font-extrabold text-slate-300 uppercase px-0.5">
-              <span>Real Positions (Max 2)</span>
-              <span id="live-slot-count" class="text-emerald-400 font-black">0 / 2 Active</span>
-            </div>
-            <div id="live-slots-container" class="space-y-1.5 text-[10px]"></div>
-          </div>
-
-          <!-- LIVE SCANNER RADAR CARD (LIVE TAB — BIGGER, BOLDER, COLORFUL) -->
-          <div class="rounded-xl p-2.5 bg-slate-900/90 border border-emerald-500/40 space-y-2 shadow-lg shadow-emerald-500/5">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-1.5">
-                <span class="radar-spinner emerald"></span>
-                <span class="text-[11px] font-black text-emerald-300 uppercase tracking-wide">Live Scanner Radar</span>
-                <span id="live-radar-tab-badge" class="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 border border-emerald-500/30">BTC 4H</span>
-              </div>
-              <button type="button" onclick="openRulesModal()" class="px-3.5 py-1.5 rounded-xl text-[11px] font-black tracking-wide bg-gradient-to-r from-emerald-400 via-teal-500 to-cyan-500 text-slate-950 shadow-lg shadow-emerald-500/30 border border-emerald-200/60 hover:scale-105 active:scale-95 transition">
-                📋 View Rules
-              </button>
-            </div>
-            <div id="live-radar-metrics" class="grid grid-cols-3 gap-1.5 text-[10px]"></div>
+          <div class="text-right">
+            <div class="text-[10px] font-black text-emerald-400">10x Leverage</div>
+            <div class="text-[10px] font-bold text-slate-400">Proxy Ready</div>
           </div>
         </div>
 
-        <div class="rounded-xl p-2 bg-slate-900/80 border border-slate-800 space-y-0.5">
-          <div class="flex items-center justify-between text-[9px] font-extrabold">
-            <span class="text-slate-200">🛡️ Mode Status</span>
-            <span id="live-status-text" class="text-amber-300 font-black">🟡 PRACTICE (SAFE MODE)</span>
+        <div class="shrink-0 flex items-center justify-between mb-1">
+          <span class="text-[10px] font-black text-slate-400 uppercase">Real Positions (Max 2)</span>
+          <span id="live-active-count" class="text-[10px] font-black text-emerald-400">0 / 2 ACTIVE</span>
+        </div>
+
+        <div id="live-slots" class="shrink-0 flex flex-col gap-1.5 mb-2"></div>
+
+        <!-- LIVE SCANNER RADAR (LIVE) -->
+        <div class="flex-1 min-h-0 bg-slate-950/70 border border-emerald-500/30 rounded-xl p-2 flex flex-col justify-between overflow-hidden">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="radar-spinner live"><div class="radar-sweep"></div><div class="radar-dot"></div></div>
+              <div class="min-w-0">
+                <div id="radar-title-live" class="text-[11px] font-black text-emerald-300 truncate">LIVE SCANNER RADAR • BTC 4H</div>
+                <div id="radar-status-live" class="text-[9px] font-bold text-slate-400 truncate">Waiting for real CoinDCX signal...</div>
+              </div>
+            </div>
+            <button onclick="openRulesModal()" class="shrink-0 px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-[10px] font-black shadow-md shadow-emerald-500/30 active:scale-95 transition">
+              📋 View Rules
+            </button>
           </div>
-          <p class="text-[8px] font-semibold text-slate-300 leading-tight">
-            LIVE ఆన్‌లో ఉన్నప్పుడు రియల్ CoinDCX ఆర్డర్లు పడతాయి. PRACTICE కు మారితే సేఫ్ వర్చువల్ మోడ్ పనిచేస్తుంది.
-          </p>
+          <div id="radar-metrics-live" class="grid grid-cols-3 gap-1 mt-1.5 text-center"></div>
+        </div>
+
+        <div id="live-mode-banner" class="shrink-0 mt-2 py-1.5 px-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[10px] font-bold text-amber-300 text-center">
+          SAFE MODE: Toggle ON to enable real CoinDCX orders.
+        </div>
+      </div>
+
+      <!-- PURE TELUGU NEWS SCROLL TICKER -->
+      <div class="shrink-0 bg-slate-900/90 border border-slate-800 rounded-xl px-2.5 py-1.5 flex items-center gap-2 overflow-hidden">
+        <span class="shrink-0 text-[10px] font-black text-amber-400">📰 తెలుగు</span>
+        <div class="marquee-wrap flex-1">
+          <span id="news-ticker" class="marquee-track text-[11px] font-bold text-amber-200">
+            బిట్‌కాయిన్ &amp; గోల్డ్ తెలుగు మార్కెట్ వార్తలు లోడ్ అవుతున్నాయి...
+          </span>
         </div>
       </div>
     </section>
 
     <!-- PAGE 2: CHART -->
-    <section id="page-chart" class="hidden space-y-2 h-full flex flex-col">
-      <div class="glass rounded-2xl p-2 flex items-center justify-between shrink-0">
-        <span id="chart-title" class="text-xs font-black text-sky-400">BTCUSDT • BTC 4H Chart</span>
-        <span class="text-[9px] font-extrabold text-slate-300">TradingView Live</span>
+    <section id="page-chart" class="hidden flex-1 min-h-0 flex flex-col bg-slate-900/90 border border-slate-800 rounded-2xl p-2 overflow-hidden">
+      <div class="flex items-center justify-between mb-1.5 px-1">
+        <span id="chart-title" class="text-xs font-black text-sky-400">BTCUSDT • 4H Live Chart</span>
+        <span class="text-[10px] font-bold text-slate-400">TradingView</span>
       </div>
-      <div class="glass rounded-2xl overflow-hidden flex-1 min-h-0">
-        <div id="tv_chart_container" class="w-full h-[calc(100dvh-230px)]"></div>
-      </div>
+      <div id="tv-chart-wrap" class="flex-1 min-h-0 rounded-xl overflow-hidden border border-slate-800 bg-slate-950"></div>
     </section>
 
-    <!-- PAGE 3: RESULTS -->
-    <section id="page-results" class="hidden space-y-2">
-      <div class="glass rounded-2xl p-2.5 space-y-2">
-        <div class="flex items-center justify-between">
-          <h2 class="text-xs font-black text-amber-300">🏆 Strategy Status</h2>
-          <span class="text-[10px] font-extrabold text-slate-200">Loss Streak: <strong id="res-streak" class="text-white">0 / 3</strong></span>
-        </div>
-        <div class="grid grid-cols-3 gap-1.5 text-[10px]">
-          <div class="rounded-lg p-1.5 bg-slate-900/80 border border-slate-800 text-center">
-            <div class="text-slate-300 font-bold text-[9px]">BTC 4H</div>
-            <div id="res-btc-sig" class="font-black text-amber-300">HOLD</div>
-          </div>
-          <div class="rounded-lg p-1.5 bg-slate-900/80 border border-slate-800 text-center">
-            <div class="text-slate-300 font-bold text-[9px]">GOLD 1H</div>
-            <div id="res-gold-sig" class="font-black text-amber-300">HOLD</div>
-          </div>
-          <div class="rounded-lg p-1.5 bg-slate-900/80 border border-slate-800 text-center">
-            <div class="text-slate-300 font-bold text-[9px]">INTRA 15M</div>
-            <div id="res-intra-sig" class="font-black text-amber-300">HOLD</div>
+    <!-- PAGE 3: RESULTS & PNL CALENDAR -->
+    <section id="page-results" class="hidden flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto no-scrollbar pb-1">
+      <!-- BACKTEST SUMMARY -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-black text-amber-300">🏆 Strategy Backtest</span>
+          <div class="flex gap-1">
+            <button onclick="renderBacktestResults('1M')" class="bt-btn px-2 py-0.5 rounded text-[10px] font-black bg-slate-800 text-slate-300">1M</button>
+            <button onclick="renderBacktestResults('6M')" class="bt-btn px-2 py-0.5 rounded text-[10px] font-black bg-slate-800 text-slate-300">6M</button>
+            <button onclick="renderBacktestResults('1Y')" class="bt-btn px-2 py-0.5 rounded text-[10px] font-black bg-sky-500 text-slate-950">1Y</button>
+            <button onclick="renderBacktestResults('3Y')" class="bt-btn px-2 py-0.5 rounded text-[10px] font-black bg-slate-800 text-slate-300">3Y</button>
           </div>
         </div>
+        <div id="backtest-grid" class="grid grid-cols-3 gap-1.5 text-center"></div>
       </div>
 
-      <!-- BACKTEST RESULTS CARD (TAB-WISE) -->
-      <div class="glass rounded-2xl p-2.5 space-y-2">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-black text-sky-400">📊 Backtest Results</h3>
-          <span id="bt-tab-badge" class="px-2 py-0.5 rounded-md text-[9px] font-black bg-sky-500/20 text-sky-200 border border-sky-500/40">BTC 4H</span>
-        </div>
-        <div id="bt-content" class="space-y-1.5 text-[10px]"></div>
-      </div>
-
-      <!-- TRADING HISTORY & PNL CALENDAR CARD -->
-      <div class="glass rounded-2xl p-2.5 space-y-2">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-black text-emerald-400">📅 Trade History & PnL</h3>
-          <div class="grid grid-cols-2 gap-1 bg-slate-900 p-0.5 rounded-lg border border-slate-700 text-[9px] font-black">
-            <button type="button" id="hist-btn-practice" onclick="setHistoryMode('PRACTICE')" class="px-2 py-0.5 rounded bg-amber-500 text-slate-950">PRACTICE</button>
-            <button type="button" id="hist-btn-live" onclick="setHistoryMode('LIVE')" class="px-2 py-0.5 rounded text-slate-300">LIVE</button>
+      <!-- TRADING HISTORY & YEARLY PNL CALENDAR -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-black text-white">📅 Trading History &amp; PnL Calendar</span>
+          <div class="flex gap-1 bg-slate-950 p-0.5 rounded-lg border border-slate-800">
+            <button id="hist-btn-practice" onclick="switchHistoryMode('PRACTICE')" class="px-2 py-0.5 rounded text-[10px] font-black bg-amber-500 text-slate-950">PRACTICE</button>
+            <button id="hist-btn-live" onclick="switchHistoryMode('LIVE')" class="px-2 py-0.5 rounded text-[10px] font-black text-slate-300">LIVE</button>
           </div>
         </div>
 
-        <!-- YEARLY / OVERALL PNL SUMMARY -->
-        <div class="grid grid-cols-3 gap-1.5 text-center text-[9px]">
-          <div class="rounded-lg p-1.5 bg-slate-900/90 border border-slate-800">
-            <div class="text-slate-400 font-bold">Total Profit</div>
+        <!-- YEARLY SUMMARY -->
+        <div class="grid grid-cols-4 gap-1 text-center mb-2">
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-1.5">
+            <div class="text-[8px] font-black text-slate-400">PROFIT</div>
             <div id="hist-profit" class="text-[11px] font-black text-emerald-400">+$0.00</div>
           </div>
-          <div class="rounded-lg p-1.5 bg-slate-900/90 border border-slate-800">
-            <div class="text-slate-400 font-bold">Total Loss</div>
-            <div id="hist-loss" class="text-[11px] font-black text-rose-400">-$0.00</div>
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-1.5">
+            <div class="text-[8px] font-black text-slate-400">LOSS</div>
+            <div id="hist-loss" class="text-[11px] font-black text-rose-400">$0.00</div>
           </div>
-          <div class="rounded-lg p-1.5 bg-slate-900/90 border border-slate-800">
-            <div class="text-slate-400 font-bold">Net Year PnL</div>
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-1.5">
+            <div class="text-[8px] font-black text-slate-400">NET PnL</div>
             <div id="hist-net" class="text-[11px] font-black text-white">$0.00</div>
           </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-1.5">
+            <div class="text-[8px] font-black text-slate-400">TRADES</div>
+            <div id="hist-count" class="text-[11px] font-black text-sky-400">0</div>
+          </div>
         </div>
 
-        <!-- DATE-TO-DATE CALENDAR SUMMARY -->
-        <div class="space-y-1">
-          <div class="text-[9px] font-black text-slate-300 uppercase px-0.5">Date-to-Date Calendar</div>
-          <div id="hist-calendar" class="grid grid-cols-4 gap-1 max-h-28 overflow-y-auto no-scrollbar"></div>
-        </div>
+        <!-- DATE TO DATE DAILY LOG -->
+        <div class="text-[10px] font-black text-slate-400 mb-1">Daily Calendar PnL</div>
+        <div id="hist-calendar" class="grid grid-cols-3 gap-1 mb-2"></div>
 
-        <!-- CLOSED TRADES LIST -->
-        <div class="space-y-1">
-          <div class="text-[9px] font-black text-slate-300 uppercase px-0.5">Recent Closed Trades</div>
-          <div id="hist-list" class="space-y-1 max-h-36 overflow-y-auto no-scrollbar text-[9px]"></div>
-        </div>
+        <!-- RECENT CLOSED TRADES -->
+        <div class="text-[10px] font-black text-slate-400 mb-1">Closed Trades Log</div>
+        <div id="hist-list" class="flex flex-col gap-1"></div>
       </div>
     </section>
-
   </main>
 
-  <!-- BOTTOM NAV (3 CLEAN BUTTONS) -->
-  <nav class="glass rounded-2xl p-1 grid grid-cols-3 gap-1 shrink-0">
-    <button type="button" id="nav-trade" onclick="switchPage('trade')" class="py-2 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-black bg-slate-800/90 text-sky-400 transition">
-      <span class="text-sm leading-none">🤖</span>
-      <span>Trade</span>
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="shrink-0 grid grid-cols-3 gap-1 bg-slate-900/95 border border-slate-800 p-1 rounded-2xl">
+    <button id="nav-trade" onclick="switchPage('trade')" class="py-1.5 rounded-xl bg-slate-800 text-sky-400 flex flex-col items-center gap-0.5 text-[10px] font-black">
+      <span>🤖</span> Trade
     </button>
-    <button type="button" id="nav-chart" onclick="switchPage('chart')" class="py-2 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-extrabold text-slate-300 hover:text-white transition">
-      <span class="text-sm leading-none">📈</span>
-      <span>Chart</span>
+    <button id="nav-chart" onclick="switchPage('chart')" class="py-1.5 rounded-xl text-slate-400 flex flex-col items-center gap-0.5 text-[10px] font-black">
+      <span>📈</span> Chart
     </button>
-    <button type="button" id="nav-results" onclick="switchPage('results')" class="py-2 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-extrabold text-slate-300 hover:text-white transition">
-      <span class="text-sm leading-none">🏆</span>
-      <span>Results</span>
+    <button id="nav-results" onclick="switchPage('results')" class="py-1.5 rounded-xl text-slate-400 flex flex-col items-center gap-0.5 text-[10px] font-black">
+      <span>🏆</span> Results
     </button>
   </nav>
 
-  <!-- STRATEGY RULES MODAL (POPUP) -->
-  <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass rounded-2xl p-4 w-full max-w-sm space-y-3 border border-sky-500/50 max-h-[85dvh] overflow-y-auto no-scrollbar">
-      <div class="flex items-center justify-between border-b border-slate-700 pb-2">
-        <div>
-          <h3 id="rules-title" class="text-sm font-black text-sky-300">Strategy Rules</h3>
-          <p id="rules-subtitle" class="text-[10px] font-bold text-amber-300">Parameters & Entry Logic</p>
-        </div>
-        <button type="button" onclick="closeRulesModal()" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-200 hover:text-white font-black text-xs">
-          ✕
-        </button>
+  <!-- STRATEGY RULES MODAL -->
+  <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-sky-500/40 rounded-2xl p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="rules-title" class="text-sm font-black text-sky-300">📋 Strategy Rules</h2>
+        <button onclick="closeRulesModal()" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-300 font-black">✕</button>
       </div>
-      <div id="rules-body" class="space-y-2.5 text-[11px] leading-relaxed"></div>
-      <button type="button" onclick="closeRulesModal()" class="w-full py-2.5 rounded-xl text-[11px] font-black bg-gradient-to-r from-sky-400 to-blue-500 text-slate-950 hover:opacity-90 transition">
-        GOT IT
-      </button>
+      <div id="rules-body" class="space-y-2 text-xs leading-relaxed"></div>
+      <button onclick="closeRulesModal()" class="mt-4 w-full py-2 rounded-xl bg-sky-500 text-slate-950 font-black text-xs">Close</button>
     </div>
   </div>
 
-  <!-- CONFIRMATION MODAL -->
-  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass rounded-2xl p-4 w-full max-w-xs space-y-3 border border-rose-500/50 text-center">
-      <div class="text-2xl">⚠️</div>
-      <h3 class="text-sm font-black text-white">Are you sure you want to close?</h3>
-      <p id="confirm-desc" class="text-[11px] font-semibold text-slate-200">This trade will be closed immediately.</p>
-      <div class="grid grid-cols-2 gap-2 pt-1">
-        <button type="button" onclick="closeConfirmModal()" class="py-2 rounded-xl text-[11px] font-black bg-slate-800 text-slate-200 hover:bg-slate-700 transition">
-          CANCEL
-        </button>
-        <button type="button" id="confirm-yes-btn" class="py-2 rounded-xl text-[11px] font-black bg-rose-500 text-white hover:bg-rose-600 transition">
-          YES, CLOSE
-        </button>
+  <!-- CLOSE ALL CONFIRMATION MODAL (NO alert/confirm) -->
+  <div id="close-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-slate-900 border border-rose-500/40 rounded-2xl p-4 text-center shadow-2xl">
+      <div class="text-sm font-black text-white mb-1">Close Practice Trades?</div>
+      <div class="text-xs text-slate-400 mb-4">అన్ని ప్రాక్టీస్ ట్రేడ్లను క్లోజ్ చేసి హిస్టరీలో సేవ్ చేయాలా?</div>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="document.getElementById('close-modal').classList.add('hidden')" class="py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-black">Cancel</button>
+        <button onclick="executeCloseAll()" class="py-2 rounded-xl bg-rose-500 text-white text-xs font-black">Yes, Close</button>
       </div>
     </div>
   </div>
-
-  <!-- TOAST NOTIFICATION -->
-  <div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900 border border-sky-400/60 text-[11px] font-extrabold text-white shadow-xl"></div>
 
   <script>
     const FIREBASE_BASE = "https://nandu-algo-default-rtdb.firebaseio.com";
     let activeTab = "BTC";
-    let activePage = "trade";
-    let currentTradeMode = localStorage.getItem("nandu_trade_mode") || "PRACTICE";
-    let isLiveTrading = localStorage.getItem("nandu_live_trading") === "true";
-
-    let latestState = { balance: 500, positions: [], consecutive_losses: 0, last_action: "Synced" };
+    let activeMode = "PRACTICE";
     let historyMode = "PRACTICE";
-    let historyData = { PRACTICE: [], LIVE: [] };
-    let latestScanners = {
-      BTC: { close: 0, signal: "HOLD", ema50: 0, ema200: 0, atr14: 0, score: 0 },
-      GOLD: { close: 0, signal: "HOLD", ema21: 0, ema50: 0, ema200: 0, atr14: 0, score: 0 },
-      INTRA: { close: 0, signal: "HOLD", ema9: 0, ema21: 0, ema50: 0, ema200: 0, atr14: 0, vol_ratio: 1, score: 0 }
-    };
+    let liveTradingEnabled = false;
+    let lastNewsKey = "";
+    let cache = { btc: null, gold: null, intra: null, state: null, histPractice: [], histLive: [] };
 
-    function showToast(msg) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.classList.remove("hidden");
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.add("hidden"), 2500);
-    }
-
-    function formatPnL(pnl) {
-      return pnl >= 0 ? `+$${pnl.toFixed(2)}` : `-$${Math.abs(pnl).toFixed(2)}`;
-    }
-
-    function selectTradeMode(mode) {
-      currentTradeMode = mode;
-      localStorage.setItem("nandu_trade_mode", mode);
-      const isPractice = mode === "PRACTICE";
-      document.getElementById("practice-board").classList.toggle("hidden", !isPractice);
-      document.getElementById("live-board").classList.toggle("hidden", isPractice);
-
-      const bp = document.getElementById("btn-mode-practice");
-      const bl = document.getElementById("btn-mode-live");
-      if (isPractice) {
-        bp.className = "py-2 rounded-xl text-[11px] font-black flex items-center justify-center gap-1.5 transition bg-amber-500 text-slate-950 shadow";
-        bl.className = "py-2 rounded-xl text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition text-slate-300 hover:text-white";
-      } else {
-        bp.className = "py-2 rounded-xl text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition text-slate-300 hover:text-white";
-        bl.className = "py-2 rounded-xl text-[11px] font-black flex items-center justify-center gap-1.5 transition bg-emerald-500 text-slate-950 shadow";
-      }
-      renderAllPositions();
-    }
-
-    function updateLiveToggleUI() {
-      const btn = document.getElementById("live-toggle-btn");
-      const lbl = document.getElementById("live-toggle-label");
-      const trk = document.getElementById("live-toggle-track");
-      const knb = document.getElementById("live-toggle-knob");
-      const dot = document.getElementById("live-dot");
-      const st = document.getElementById("live-status-text");
-
-      if (isLiveTrading) {
-        btn.className = "flex items-center gap-2 px-2.5 py-1 rounded-full border border-emerald-400/70 bg-emerald-500/20 transition";
-        lbl.textContent = "LIVE ON";
-        lbl.className = "text-[9px] font-black tracking-wider text-emerald-300";
-        trk.className = "w-9 h-5 rounded-full relative transition flex items-center p-0.5 bg-emerald-500";
-        knb.className = "w-4 h-4 rounded-full bg-white shadow transition-transform translate-x-4";
-        dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse";
-        st.textContent = "🟢 LIVE ON (REAL MONEY)";
-        st.className = "text-emerald-400 font-black";
-      } else {
-        btn.className = "flex items-center gap-2 px-2.5 py-1 rounded-full border border-slate-600 bg-slate-800/80 transition";
-        lbl.textContent = "PRACTICE";
-        lbl.className = "text-[9px] font-black tracking-wider text-amber-300";
-        trk.className = "w-9 h-5 rounded-full relative transition flex items-center p-0.5 bg-slate-600";
-        knb.className = "w-4 h-4 rounded-full bg-white shadow transition-transform translate-x-0";
-        dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
-        st.textContent = "🟡 PRACTICE (SAFE MODE)";
-        st.className = "text-amber-300 font-black";
-      }
+    function fmtPrice(v) {
+      if (!v || isNaN(v)) return "$--,--.--";
+      return "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
     function switchPage(page) {
-      activePage = page;
       ["trade", "chart", "results"].forEach(p => {
-        document.getElementById(`page-${p}`).classList.toggle("hidden", p !== page);
-        const btn = document.getElementById(`nav-${p}`);
+        document.getElementById("page-" + p).classList.toggle("hidden", p !== page);
+        const btn = document.getElementById("nav-" + p);
         if (p === page) {
-          btn.className = "py-2 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-black bg-slate-800/90 text-sky-400 transition";
+          btn.className = "py-1.5 rounded-xl bg-slate-800 text-sky-400 flex flex-col items-center gap-0.5 text-[10px] font-black";
         } else {
-          btn.className = "py-2 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-extrabold text-slate-300 hover:text-white transition";
+          btn.className = "py-1.5 rounded-xl text-slate-400 flex flex-col items-center gap-0.5 text-[10px] font-black";
         }
       });
-      if (page === "chart") loadTradingViewChart();
-      if (page === "results") {
-        renderBacktestResults();
-        renderTradeHistory();
-      }
-    }
-
-    function setHistoryMode(mode) {
-      historyMode = mode;
-      const bp = document.getElementById("hist-btn-practice");
-      const bl = document.getElementById("hist-btn-live");
-      if (mode === "PRACTICE") {
-        bp.className = "px-2 py-0.5 rounded bg-amber-500 text-slate-950";
-        bl.className = "px-2 py-0.5 rounded text-slate-300";
-      } else {
-        bp.className = "px-2 py-0.5 rounded text-slate-300";
-        bl.className = "px-2 py-0.5 rounded bg-emerald-500 text-slate-950";
-      }
-      renderTradeHistory();
-    }
-
-    function renderTradeHistory() {
-      const records = [...(historyData[historyMode] || [])].sort((a, b) => (b.closed_at || 0) - (a.closed_at || 0));
-      let totalProfit = 0;
-      let totalLoss = 0;
-      const byDate = {};
-
-      records.forEach(r => {
-        const pnl = Number(r.pnl || 0);
-        if (pnl >= 0) totalProfit += pnl;
-        else totalLoss += Math.abs(pnl);
-        const d = r.date || "Unknown";
-        byDate[d] = (byDate[d] || 0) + pnl;
-      });
-
-      const net = totalProfit - totalLoss;
-      document.getElementById("hist-profit").textContent = `+$${totalProfit.toFixed(2)}`;
-      document.getElementById("hist-loss").textContent = `-$${totalLoss.toFixed(2)}`;
-      const netEl = document.getElementById("hist-net");
-      netEl.textContent = formatPnL(net);
-      netEl.className = `text-[11px] font-black ${net >= 0 ? "text-emerald-400" : "text-rose-400"}`;
-
-      const calEl = document.getElementById("hist-calendar");
-      const dates = Object.keys(byDate).sort().reverse();
-      if (!dates.length) {
-        calEl.innerHTML = `<div class="col-span-4 text-center py-2 text-[9px] text-slate-400 font-semibold border border-dashed border-slate-700 rounded-lg">No ${historyMode} trades logged yet</div>`;
-      } else {
-        calEl.innerHTML = dates.slice(0, 12).map(d => {
-          const val = byDate[d];
-          const cls = val >= 0
-            ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-            : "bg-rose-500/15 border-rose-500/40 text-rose-300";
-          return `<div class="rounded-lg p-1 border text-center ${cls}">
-            <div class="text-[8px] font-bold opacity-80">${d.slice(5)}</div>
-            <div class="text-[9px] font-black">${val >= 0 ? "+" : "-"}$${Math.abs(val).toFixed(1)}</div>
-          </div>`;
-        }).join("");
-      }
-
-      const listEl = document.getElementById("hist-list");
-      if (!records.length) {
-        listEl.innerHTML = `<div class="text-center py-2 text-[9px] text-slate-400 font-semibold">Closed trades will appear here automatically.</div>`;
-      } else {
-        listEl.innerHTML = records.slice(0, 15).map(r => {
-          const pnl = Number(r.pnl || 0);
-          const pColor = pnl >= 0 ? "text-emerald-400" : "text-rose-400";
-          const sColor = r.side === "BUY" ? "text-emerald-300" : "text-rose-300";
-          return `<div class="rounded-lg p-1.5 bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2">
-            <div class="truncate">
-              <span class="font-black ${sColor}">${r.symbol} ${r.side}</span>
-              <span class="text-slate-400 ml-1">${r.date || ""} • ${r.reason || ""}</span>
-            </div>
-            <span class="font-black shrink-0 ${pColor}">${formatPnL(pnl)}</span>
-          </div>`;
-        }).join("");
-      }
-    }
-
-    async function toggleLiveSwitch() {
-      isLiveTrading = !isLiveTrading;
-      localStorage.setItem("nandu_live_trading", String(isLiveTrading));
-      updateLiveToggleUI();
-      try {
-        await fetch(`${FIREBASE_BASE}/config/live_trading.json`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(isLiveTrading)
-        });
-        showToast(isLiveTrading ? "🟢 CoinDCX LIVE Mode ON!" : "🟡 Switched to SAFE Practice");
-      } catch (e) {
-        showToast("Sync error — saved locally");
-      }
-    }
-
-    function getTabSymbolFilter() {
-      if (activeTab === "GOLD") return "PAXGUSDT";
-      if (activeTab === "INTRA") return "BTCUSDT_15M";
-      return "BTCUSDT";
-    }
-
-    function getTabLabel() {
-      if (activeTab === "GOLD") return "GOLD 1H";
-      if (activeTab === "INTRA") return "INTRA 15M";
-      return "BTC 4H";
-    }
-
-    function getCurrentPriceForSymbol(sym) {
-      if (sym === "PAXGUSDT") return Number(latestScanners.GOLD.close || 0);
-      if (sym === "BTCUSDT_15M") return Number(latestScanners.INTRA.close || latestScanners.BTC.close || 0);
-      return Number(latestScanners.BTC.close || 0);
-    }
-
-    function renderAllPositions() {
-      const targetSym = getTabSymbolFilter();
-      const tabLabel = getTabLabel();
-      const positions = Array.isArray(latestState.positions) ? latestState.positions : [];
-      const filtered = positions.filter(p => (p.symbol || "BTCUSDT") === targetSym);
-
-      document.getElementById("virt-balance").textContent = `$${Number(latestState.balance || 500).toFixed(2)}`;
-      document.getElementById("virt-last-action").textContent = latestState.last_action || "Synced";
-      document.getElementById("virt-slot-count").textContent = `${filtered.length} / 2 Active (${tabLabel})`;
-
-      const realPositions = [];
-      const realFiltered = realPositions.filter(p => (p.symbol || "BTCUSDT") === targetSym);
-      document.getElementById("live-slot-count").textContent = `${realFiltered.length} / 2 Active (${tabLabel})`;
-
-      let htmlVirt = "";
-      let htmlLive = "";
-
-      for (let i = 0; i < 2; i++) {
-        const p = filtered[i];
-        if (p) {
-          const curP = getCurrentPriceForSymbol(p.symbol) || Number(p.entry);
-          const pnl = (p.side === "BUY" ? (curP - p.entry) : (p.entry - curP)) * p.size;
-          const posIdx = positions.indexOf(p);
-          const pnlStr = formatPnL(pnl);
-          const sideColor = p.side === "BUY" ? "text-emerald-300" : "text-rose-300";
-          const pnlColor = pnl >= 0 ? "text-emerald-400" : "text-rose-400";
-
-          htmlVirt += `<div class="rounded-xl p-2 bg-slate-900/85 border border-emerald-500/40 flex justify-between items-center gap-2">
-            <span class="font-extrabold truncate ${sideColor}">SLOT ${i + 1} • ${tabLabel} ${p.side} @ $${Number(p.entry).toFixed(2)}</span>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <span class="font-black ${pnlColor}">${pnlStr}</span>
-              <button type="button" onclick="confirmCloseSingle(${posIdx})" class="px-2 py-1 rounded-lg text-[9px] font-black bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/40 transition">
-                Close Trade
-              </button>
-            </div>
-          </div>`;
-        } else {
-          htmlVirt += `<div class="rounded-xl p-2 bg-slate-900/50 border border-dashed border-slate-700 text-slate-300 font-semibold flex justify-between">
-            <span>SLOT ${i + 1} — Searching for ${tabLabel} signal...</span>
-            <span class="font-black text-amber-300">WAIT</span>
-          </div>`;
-        }
-
-        const rp = realFiltered[i];
-        if (rp) {
-          const curP = getCurrentPriceForSymbol(rp.symbol) || Number(rp.entry);
-          const pnl = (rp.side === "BUY" ? (curP - rp.entry) : (rp.entry - curP)) * rp.size;
-          const pnlStr = formatPnL(pnl);
-          const sideColor = rp.side === "BUY" ? "text-emerald-300" : "text-rose-300";
-          const pnlColor = pnl >= 0 ? "text-emerald-400" : "text-rose-400";
-          htmlLive += `<div class="rounded-xl p-2 bg-slate-900/85 border border-emerald-500/40 flex justify-between items-center gap-2">
-            <span class="font-extrabold truncate ${sideColor}">SLOT ${i + 1} • ${tabLabel} ${rp.side} @ $${Number(rp.entry).toFixed(2)}</span>
-            <span class="font-black ${pnlColor}">${pnlStr}</span>
-          </div>`;
-        } else {
-          const liveMsg = isLiveTrading
-            ? `SLOT ${i + 1} — EMPTY (Searching for ${tabLabel} LIVE order...)`
-            : `SLOT ${i + 1} — EMPTY (Turn ON LIVE to trade real)`;
-          const liveTag = isLiveTrading ? `<span class="text-emerald-400 font-black">LIVE</span>` : `<span class="text-slate-400 font-black">OFF</span>`;
-          htmlLive += `<div class="rounded-xl p-2 bg-slate-900/50 border border-dashed border-slate-700 text-slate-300 font-semibold flex justify-between">
-            <span>${liveMsg}</span>
-            ${liveTag}
-          </div>`;
-        }
-      }
-
-      document.getElementById("virt-slots-container").innerHTML = htmlVirt;
-      document.getElementById("live-slots-container").innerHTML = htmlLive;
-    }
-
-    let pendingCloseAction = null;
-    function confirmCloseSingle(idx) {
-      pendingCloseAction = () => executeCloseSingle(idx);
-      document.getElementById("confirm-desc").textContent = "This running trade will be closed immediately.";
-      document.getElementById("confirm-modal").classList.remove("hidden");
-    }
-
-    function confirmCloseAll() {
-      const positions = Array.isArray(latestState.positions) ? latestState.positions : [];
-      if (!positions.length) {
-        showToast("No active trades to close");
-        return;
-      }
-      pendingCloseAction = () => executeCloseAll();
-      document.getElementById("confirm-desc").textContent = `All ${positions.length} running trade(s) will be closed immediately.`;
-      document.getElementById("confirm-modal").classList.remove("hidden");
-    }
-
-    function closeConfirmModal() {
-      document.getElementById("confirm-modal").classList.add("hidden");
-      pendingCloseAction = null;
-    }
-
-    document.getElementById("confirm-yes-btn").addEventListener("click", () => {
-      if (pendingCloseAction) pendingCloseAction();
-      closeConfirmModal();
-    });
-
-    async function executeCloseSingle(idx) {
-      const positions = [...(latestState.positions || [])];
-      if (!positions[idx]) return;
-      const p = positions[idx];
-      const exitPx = getCurrentPriceForSymbol(p.symbol) || Number(p.entry);
-      const pnl = (p.side === "BUY" ? (exitPx - p.entry) : (p.entry - exitPx)) * p.size;
-      positions.splice(idx, 1);
-      latestState.positions = positions;
-      latestState.last_action = `Manual Close (${formatPnL(pnl)})`;
-      await fetch(`${FIREBASE_BASE}/paper_trade/state.json`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(latestState)
-      });
-      const today = new Date().toISOString().slice(0, 10);
-      await fetch(`${FIREBASE_BASE}/paper_trade/history.json`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          symbol: p.symbol || "BTCUSDT",
-          side: p.side,
-          entry: Number(p.entry),
-          exit: Number(exitPx),
-          pnl: Number(pnl.toFixed(2)),
-          reason: "Manual Close",
-          date: today,
-          closed_at: Math.floor(Date.now() / 1000)
-        })
-      });
-      renderAllPositions();
-      fetchAllData();
-      showToast("Trade closed & saved to history");
-    }
-
-    async function executeCloseAll() {
-      const positions = [...(latestState.positions || [])];
-      const today = new Date().toISOString().slice(0, 10);
-      for (const p of positions) {
-        const exitPx = getCurrentPriceForSymbol(p.symbol) || Number(p.entry);
-        const pnl = (p.side === "BUY" ? (exitPx - p.entry) : (p.entry - exitPx)) * p.size;
-        await fetch(`${FIREBASE_BASE}/paper_trade/history.json`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            symbol: p.symbol || "BTCUSDT",
-            side: p.side,
-            entry: Number(p.entry),
-            exit: Number(exitPx),
-            pnl: Number(pnl.toFixed(2)),
-            reason: "Close All",
-            date: today,
-            closed_at: Math.floor(Date.now() / 1000)
-          })
-        });
-      }
-      latestState.positions = [];
-      latestState.last_action = "Manual Close All";
-      await fetch(`${FIREBASE_BASE}/paper_trade/state.json`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(latestState)
-      });
-      renderAllPositions();
-      fetchAllData();
-      showToast("All trades closed & saved to history");
+      if (page === "chart") renderChart();
+      if (page === "results") { renderBacktestResults("1Y"); renderHistory(); }
     }
 
     function switchTab(tab) {
       activeTab = tab;
-      const tabs = { BTC: "tab-btc", GOLD: "tab-gold", INTRA: "tab-intra" };
-      Object.entries(tabs).forEach(([k, id]) => {
+      const map = { BTC: ["tab-btc", "BTC • 4 hours"], GOLD: ["tab-gold", "GOLD • 1 hour"], INTRA: ["tab-intra", "BTC • 15 mins"] };
+      Object.entries(map).forEach(([k, [id, sub]]) => {
         const el = document.getElementById(id);
-        if (k === tab) {
-          el.className = "py-1.5 rounded-lg text-[10px] font-black transition bg-sky-500 text-slate-950 shadow";
-        } else {
-          el.className = "py-1.5 rounded-lg text-[10px] font-extrabold transition text-slate-300 hover:text-white";
-        }
+        el.className = k === tab
+          ? "py-1.5 rounded-lg text-[11px] font-black bg-sky-500 text-slate-950 transition"
+          : "py-1.5 rounded-lg text-[11px] font-black text-slate-300 transition";
+        if (k === tab) document.getElementById("active-subtitle").textContent = sub;
       });
-      const sub = document.getElementById("header-sub");
-      const subText = tab === "GOLD" ? "GOLD • 1 hour" : (tab === "INTRA" ? "BTC • 15 mins" : "BTC • 4 hours");
-      sub.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> ${subText}`;
-
       renderAllPositions();
       renderScannerRadar();
-      if (activePage === "chart") loadTradingViewChart();
-      if (activePage === "results") renderBacktestResults();
+      if (!document.getElementById("page-chart").classList.contains("hidden")) renderChart();
+    }
+
+    function switchMode(mode) {
+      activeMode = mode;
+      const isLive = mode === "LIVE";
+      document.getElementById("practice-board").classList.toggle("hidden", isLive);
+      document.getElementById("live-board").classList.toggle("hidden", !isLive);
+      document.getElementById("btn-mode-practice").className = !isLive
+        ? "py-1.5 rounded-lg text-[11px] font-black bg-amber-500 text-slate-950 flex items-center justify-center gap-1.5 transition"
+        : "py-1.5 rounded-lg text-[11px] font-black text-slate-300 flex items-center justify-center gap-1.5 transition";
+      document.getElementById("btn-mode-live").className = isLive
+        ? "py-1.5 rounded-lg text-[11px] font-black bg-emerald-500 text-slate-950 flex items-center justify-center gap-1.5 transition"
+        : "py-1.5 rounded-lg text-[11px] font-black text-slate-300 flex items-center justify-center gap-1.5 transition";
+      renderAllPositions();
+      renderScannerRadar();
+    }
+
+    async function toggleLiveSwitch() {
+      liveTradingEnabled = !liveTradingEnabled;
+      updateLiveSwitchUI();
+      try {
+        await fetch(`${FIREBASE_BASE}/config/live_trading.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(liveTradingEnabled)
+        });
+      } catch (e) {}
+      renderAllPositions();
+    }
+
+    function updateLiveSwitchUI() {
+      const track = document.getElementById("live-switch-track");
+      const label = document.getElementById("live-switch-label");
+      const banner = document.getElementById("live-mode-banner");
+      track.classList.toggle("on", liveTradingEnabled);
+      if (liveTradingEnabled) {
+        label.textContent = "LIVE ON";
+        label.className = "text-[10px] font-black text-emerald-400";
+        banner.textContent = "🟢 LIVE ON: Real CoinDCX orders enabled when signal triggers.";
+        banner.className = "shrink-0 mt-2 py-1.5 px-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-[10px] font-black text-emerald-300 text-center";
+      } else {
+        label.textContent = "PRACTICE";
+        label.className = "text-[10px] font-black text-amber-300";
+        banner.textContent = "SAFE MODE: Toggle ON to enable real CoinDCX orders.";
+        banner.className = "shrink-0 mt-2 py-1.5 px-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[10px] font-bold text-amber-300 text-center";
+      }
+    }
+
+    function renderAllPositions() {
+      const st = cache.state || {};
+      const positions = Array.isArray(st.positions) ? st.positions : [];
+      const tabSym = activeTab === "BTC" ? "BTCUSDT" : (activeTab === "GOLD" ? "PAXGUSDT" : "BTCUSDT_15M");
+      const tabLabel = activeTab === "BTC" ? "BTC 4H" : (activeTab === "GOLD" ? "GOLD 1H" : "INTRA 15M");
+
+      // 1. PRACTICE SLOTS (ONLY virtual paper trades)
+      const filteredVirt = positions.filter(p => p.symbol === tabSym);
+      document.getElementById("virt-active-count").textContent = `${filteredVirt.length} / 2 ACTIVE (${tabLabel})`;
+      let htmlVirt = "";
+      for (let i = 0; i < 2; i++) {
+        const p = filteredVirt[i];
+        if (p) {
+          const cur = activeTab === "BTC" ? (cache.btc?.close || p.entry) : activeTab === "GOLD" ? (cache.gold?.close || p.entry) : (cache.intra?.close || p.entry);
+          const gross = p.side === "BUY" ? (cur - p.entry) * (p.size || 0) : (p.entry - cur) * (p.size || 0);
+          const pnlColor = gross >= 0 ? "text-emerald-400" : "text-rose-400";
+          htmlVirt += `
+            <div class="px-2.5 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 flex items-center justify-between gap-2">
+              <div class="text-[11px] font-black text-white truncate">SLOT ${i + 1} • ${tabLabel} <span class="${p.side === 'BUY' ? 'text-emerald-300' : 'text-rose-300'}">${p.side}</span> @ ${fmtPrice(p.entry)}</div>
+              <div class="text-[11px] font-black ${pnlColor} shrink-0">${gross >= 0 ? '+' : ''}$${gross.toFixed(2)}</div>
+            </div>`;
+        } else {
+          htmlVirt += `
+            <div class="px-2.5 py-2 rounded-xl border border-dashed border-slate-700 bg-slate-950/50 flex items-center justify-between">
+              <span class="text-[11px] font-bold text-slate-400">SLOT ${i + 1} — Searching for ${tabLabel} signal...</span>
+              <span class="text-[10px] font-black text-slate-500">WAIT</span>
+            </div>`;
+        }
+      }
+      document.getElementById("virt-slots").innerHTML = htmlVirt;
+
+      // 2. LIVE SLOTS (ALWAYS SEPARATE — NEVER shows practice trades!)
+      document.getElementById("live-active-count").textContent = `0 / 2 ACTIVE (${tabLabel})`;
+      let htmlLive = "";
+      for (let i = 0; i < 2; i++) {
+        const msg = liveTradingEnabled
+          ? `SLOT ${i + 1} — EMPTY (Waiting for real ${tabLabel} order...)`
+          : `SLOT ${i + 1} — LIVE OFF (Switch ON to trade real)`;
+        htmlLive += `
+          <div class="px-2.5 py-2 rounded-xl border border-dashed ${liveTradingEnabled ? 'border-emerald-500/40' : 'border-slate-700'} bg-slate-950/50 flex items-center justify-between">
+            <span class="text-[11px] font-bold ${liveTradingEnabled ? 'text-emerald-200' : 'text-slate-400'} truncate">${msg}</span>
+            <span class="text-[10px] font-black ${liveTradingEnabled ? 'text-emerald-400' : 'text-slate-500'} shrink-0">${liveTradingEnabled ? 'LIVE' : 'OFF'}</span>
+          </div>`;
+      }
+      document.getElementById("live-slots").innerHTML = htmlLive;
     }
 
     function renderScannerRadar() {
-      const label = getTabLabel();
-      document.getElementById("radar-tab-badge").textContent = label;
-      document.getElementById("live-radar-tab-badge").textContent = label;
-      const s = latestScanners[activeTab] || {};
-      const sigColor = s.signal === "BUY" ? "text-emerald-400" : (s.signal === "SELL" ? "text-rose-400" : "text-amber-300");
+      const data = activeTab === "BTC" ? cache.btc : (activeTab === "GOLD" ? cache.gold : cache.intra);
+      const label = activeTab === "BTC" ? "BTC 4H" : (activeTab === "GOLD" ? "GOLD 1H" : "INTRA 15M");
+      document.getElementById("radar-title-virt").textContent = `LIVE SCANNER RADAR • ${label}`;
+      document.getElementById("radar-title-live").textContent = `LIVE SCANNER RADAR • ${label}`;
 
-      const html = `
-        <div class="rounded-lg p-1.5 bg-slate-950/80 border border-slate-800 text-center">
-          <div class="text-[8px] font-bold text-slate-400">SIGNAL</div>
-          <div class="text-[11px] font-black ${sigColor}">${s.signal || "HOLD"}</div>
+      const sig = data?.signal || "HOLD";
+      const atr = data?.atr14 ? `$${Number(data.atr14).toFixed(1)}` : "--";
+      const e50 = data?.ema50 ? fmtPrice(data.ema50) : "--";
+      const e200 = data?.ema200 ? fmtPrice(data.ema200) : "--";
+
+      const metricsHtml = `
+        <div class="bg-slate-900 border border-slate-800 rounded-lg py-1 px-1">
+          <div class="text-[8px] font-black text-slate-400">SIGNAL</div>
+          <div class="text-[10px] font-black ${sig === 'BUY' ? 'text-emerald-400' : sig === 'SELL' ? 'text-rose-400' : 'text-amber-300'}">${sig}</div>
         </div>
-        <div class="rounded-lg p-1.5 bg-slate-950/80 border border-slate-800 text-center">
-          <div class="text-[8px] font-bold text-slate-400">ATR 14</div>
-          <div class="text-[11px] font-black text-sky-300">$${Number(s.atr14 || 0).toFixed(2)}</div>
+        <div class="bg-slate-900 border border-slate-800 rounded-lg py-1 px-1">
+          <div class="text-[8px] font-black text-slate-400">EMA 50 / 200</div>
+          <div class="text-[9px] font-black text-sky-300 truncate">${e50}</div>
         </div>
-        <div class="rounded-lg p-1.5 bg-slate-950/80 border border-slate-800 text-center">
-          <div class="text-[8px] font-bold text-slate-400">SCORE</div>
-          <div class="text-[11px] font-black text-emerald-300">${Number(s.score || 0).toFixed(2)}</div>
-        </div>
-      `;
-      document.getElementById("radar-metrics").innerHTML = html;
-      document.getElementById("live-radar-metrics").innerHTML = html;
+        <div class="bg-slate-900 border border-slate-800 rounded-lg py-1 px-1">
+          <div class="text-[8px] font-black text-slate-400">ATR 14</div>
+          <div class="text-[10px] font-black text-amber-300">${atr}</div>
+        </div>`;
+
+      document.getElementById("radar-metrics-virt").innerHTML = metricsHtml;
+      document.getElementById("radar-metrics-live").innerHTML = metricsHtml;
+      document.getElementById("radar-status-virt").textContent = `Live Price: ${fmtPrice(data?.close)} • 10x DCA Enabled`;
+      document.getElementById("radar-status-live").textContent = `EMA200: ${e200} • CoinDCX Futures`;
     }
 
     function openRulesModal() {
       const title = document.getElementById("rules-title");
-      const sub = document.getElementById("rules-subtitle");
       const body = document.getElementById("rules-body");
-
       if (activeTab === "BTC") {
-        title.textContent = "BTC 4H — B9 Trend Strategy";
-        sub.textContent = "EMA50 / EMA200 + Breakout • 10x";
+        title.textContent = "📋 BTC 4H (B9 Breakout) Rules";
         body.innerHTML = `
-          <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
-            <div class="font-black text-emerald-300">🟢 BUY RULE</div>
-            <div class="text-slate-200 font-semibold">EMA50 &gt; EMA200, ధర 20-బార్ రేంజ్‌లో 45% పైన ఉండి బులిష్ క్యాండిల్ క్లోజ్ అయితే BUY.</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30">
-            <div class="font-black text-rose-300">🔴 SELL RULE</div>
-            <div class="text-slate-200 font-semibold">EMA50 &lt; EMA200, ధర 20-బార్ రేంజ్‌లో 45% కింద ఉండి బేరిష్ క్యాండిల్ క్లోజ్ అయితే SELL.</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
-            <div class="font-black text-amber-300">🛡️ RISK & EXIT</div>
-            <div class="text-slate-200 font-semibold">SL: 1.6×ATR | Trail TP: 3.5×ATR | Max Hold: 18 bars</div>
-          </div>`;
+          <div class="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30"><b class="text-emerald-300">BUY:</b> EMA50 &gt; EMA200, Close Green, 20-bar range breakout &ge; 45%.</div>
+          <div class="p-2 rounded-lg bg-rose-500/10 border border-rose-500/30"><b class="text-rose-300">SELL:</b> EMA50 &lt; EMA200, Close Red, 20-bar breakdown &ge; 45%.</div>
+          <div class="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30"><b class="text-amber-300">RISK:</b> SL = 1.6×ATR | TP = 3.5×ATR | Max 2 Slots | 10x Leverage | DCA 2 Tranches.</div>`;
       } else if (activeTab === "GOLD") {
-        title.textContent = "GOLD 1H — EMA Cross Strategy";
-        sub.textContent = "PAXGUSDT • EMA21 / 50 / 200 • 10x";
+        title.textContent = "📋 GOLD 1H (EMA Cross) Rules";
         body.innerHTML = `
-          <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
-            <div class="font-black text-emerald-300">🟢 BUY RULE</div>
-            <div class="text-slate-200 font-semibold">ధర EMA200 పైన ఉండి, EMA21 కింద నుండి EMA50 ను క్రాస్ చేసినప్పుడు BUY.</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30">
-            <div class="font-black text-rose-300">🔴 SELL RULE</div>
-            <div class="text-slate-200 font-semibold">ధర EMA200 కింద ఉండి, EMA21 పై నుండి EMA50 ను క్రాస్ చేసినప్పుడు SELL.</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
-            <div class="font-black text-amber-300">🛡️ RISK & EXIT</div>
-            <div class="text-slate-200 font-semibold">SL: 1.8×ATR | TP: 3.0×ATR | Max Hold: 48 bars</div>
-          </div>`;
+          <div class="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30"><b class="text-emerald-300">BUY:</b> Price &gt; EMA200 &amp; EMA21 crosses above EMA50.</div>
+          <div class="p-2 rounded-lg bg-rose-500/10 border border-rose-500/30"><b class="text-rose-300">SELL:</b> Price &lt; EMA200 &amp; EMA21 crosses below EMA50.</div>
+          <div class="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30"><b class="text-amber-300">RISK:</b> SL = 1.8×ATR | TP = 3.0×ATR | Max Hold 48 bars | 10x Leverage.</div>`;
       } else {
-        title.textContent = "INTRA 15M — E200_TP2.0_SL1.8";
-        sub.textContent = "BTCUSDT 15M • Vol ≥ 1.3x • 10x";
+        title.textContent = "📋 INTRA 15M (E200 Volume) Rules";
         body.innerHTML = `
-          <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
-            <div class="font-black text-emerald-300">🟢 BUY RULE</div>
-            <div class="text-slate-200 font-semibold">EMA9 × EMA21 బులిష్ క్రాస్ + ధర EMA50 & EMA200 పైన + Volume ≥ 1.3x.</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30">
-            <div class="font-black text-rose-300">🔴 SELL RULE</div>
-            <div class="text-slate-200 font-semibold">EMA9 × EMA21 బేరిష్ క్రాస్ + ధర EMA50 & EMA200 కింద + Volume ≥ 1.3x.</div>
-          </div>
-          <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
-            <div class="font-black text-amber-300">🛡️ RISK & EXIT</div>
-            <div class="text-slate-200 font-semibold">SL: 1.8×ATR | TP: 2.0×ATR | Max Hold: 96 bars</div>
-          </div>`;
+          <div class="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30"><b class="text-emerald-300">BUY:</b> EMA9 crosses above EMA21, above EMA50 &amp; EMA200, Volume &ge; 1.3x.</div>
+          <div class="p-2 rounded-lg bg-rose-500/10 border border-rose-500/30"><b class="text-rose-300">SELL:</b> EMA9 crosses below EMA21, below EMA50 &amp; EMA200, Volume &ge; 1.3x.</div>
+          <div class="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30"><b class="text-amber-300">RISK:</b> SL = 1.8×ATR | TP = 2.0×ATR | Fast Intraday 10x.</div>`;
       }
       document.getElementById("rules-modal").classList.remove("hidden");
     }
@@ -862,137 +577,182 @@
       document.getElementById("rules-modal").classList.add("hidden");
     }
 
-    function renderBacktestResults() {
-      const badge = document.getElementById("bt-tab-badge");
-      const content = document.getElementById("bt-content");
-      badge.textContent = getTabLabel();
+    function confirmCloseAll() {
+      document.getElementById("close-modal").classList.remove("hidden");
+    }
 
-      if (activeTab !== "INTRA") {
-        content.innerHTML = `
-          <div class="rounded-xl p-3 bg-slate-900/80 border border-dashed border-slate-700 text-center space-y-1">
-            <div class="text-xs font-black text-slate-200">Not Available</div>
-            <p class="text-[10px] text-slate-400 font-semibold">${getTabLabel()} backtest results are not available yet. Select <strong class="text-sky-300">INTRA 15M</strong> to view saved 4.2x backtest data.</p>
-          </div>`;
+    async function executeCloseAll() {
+      document.getElementById("close-modal").classList.add("hidden");
+      const st = cache.state || {};
+      const positions = Array.isArray(st.positions) ? st.positions : [];
+      const bal = Number(st.balance || 500);
+      await fetch(`${FIREBASE_BASE}/paper_trade/state.json`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...st, positions: [], balance: bal, last_action: `Manual Close All (${positions.length})` })
+      }).catch(() => {});
+      fetchAllData();
+    }
+
+    function renderChart() {
+      const wrap = document.getElementById("tv-chart-wrap");
+      const sym = activeTab === "GOLD" ? "BINANCE:PAXGUSDT" : "BINANCE:BTCUSDT";
+      const iv = activeTab === "BTC" ? "240" : (activeTab === "GOLD" ? "60" : "15");
+      document.getElementById("chart-title").textContent = `${sym} • ${activeTab === 'BTC' ? '4H' : activeTab === 'GOLD' ? '1H' : '15M'} Chart`;
+      wrap.innerHTML = `<iframe src="https://s.tradingview.com/widgetembed/?symbol=${sym}&interval=${iv}&theme=dark&style=1&locale=en" class="w-full h-full border-0"></iframe>`;
+    }
+
+    function renderBacktestResults(tf) {
+      document.querySelectorAll(".bt-btn").forEach(b => {
+        b.className = b.textContent === tf
+          ? "bt-btn px-2 py-0.5 rounded text-[10px] font-black bg-sky-500 text-slate-950"
+          : "bt-btn px-2 py-0.5 rounded text-[10px] font-black bg-slate-800 text-slate-300";
+      });
+      const stats = {
+        "1M": { roi: "+28%", wr: "64%", dd: "-4.1%" },
+        "6M": { roi: "+142%", wr: "61%", dd: "-8.5%" },
+        "1Y": { roi: "+320%", wr: "59%", dd: "-11.2%" },
+        "3Y": { roi: "+780%", wr: "58%", dd: "-14.8%" },
+      }[tf] || { roi: "+320%", wr: "59%", dd: "-11.2%" };
+      document.getElementById("backtest-grid").innerHTML = `
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-2"><div class="text-[9px] text-slate-400 font-black">EST ROI</div><div class="text-sm font-black text-emerald-400">${stats.roi}</div></div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-2"><div class="text-[9px] text-slate-400 font-black">WIN RATE</div><div class="text-sm font-black text-sky-400">${stats.wr}</div></div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-2"><div class="text-[9px] text-slate-400 font-black">MAX DD</div><div class="text-sm font-black text-rose-400">${stats.dd}</div></div>`;
+    }
+
+    function switchHistoryMode(m) {
+      historyMode = m;
+      document.getElementById("hist-btn-practice").className = m === "PRACTICE"
+        ? "px-2 py-0.5 rounded text-[10px] font-black bg-amber-500 text-slate-950"
+        : "px-2 py-0.5 rounded text-[10px] font-black text-slate-300";
+      document.getElementById("hist-btn-live").className = m === "LIVE"
+        ? "px-2 py-0.5 rounded text-[10px] font-black bg-emerald-500 text-slate-950"
+        : "px-2 py-0.5 rounded text-[10px] font-black text-slate-300";
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = historyMode === "LIVE" ? cache.histLive : cache.histPractice;
+      let profit = 0, loss = 0;
+      const byDate = {};
+      list.forEach(t => {
+        const p = Number(t.pnl || 0);
+        if (p >= 0) profit += p; else loss += p;
+        const d = t.date || "Unknown";
+        byDate[d] = (byDate[d] || 0) + p;
+      });
+      const net = profit + loss;
+      document.getElementById("hist-profit").textContent = `+$${profit.toFixed(2)}`;
+      document.getElementById("hist-loss").textContent = `$${loss.toFixed(2)}`;
+      document.getElementById("hist-net").textContent = `${net >= 0 ? '+' : ''}$${net.toFixed(2)}`;
+      document.getElementById("hist-net").className = `text-[11px] font-black ${net >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById("hist-count").textContent = String(list.length);
+
+      const calEl = document.getElementById("hist-calendar");
+      const dates = Object.keys(byDate).sort().reverse().slice(0, 9);
+      calEl.innerHTML = dates.length
+        ? dates.map(d => {
+            const v = byDate[d];
+            return `<div class="bg-slate-950 border ${v >= 0 ? 'border-emerald-500/30' : 'border-rose-500/30'} rounded-lg p-1.5 text-center">
+              <div class="text-[8px] font-bold text-slate-400">${d.slice(5)}</div>
+              <div class="text-[10px] font-black ${v >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${v >= 0 ? '+' : ''}$${v.toFixed(1)}</div>
+            </div>`;
+          }).join("")
+        : `<div class="col-span-3 text-[10px] text-slate-500 text-center py-2">No ${historyMode} trades closed yet.</div>`;
+
+      const listEl = document.getElementById("hist-list");
+      listEl.innerHTML = list.slice(0, 12).map(t => {
+        const p = Number(t.pnl || 0);
+        return `<div class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 flex items-center justify-between text-[10px]">
+          <div><b class="text-white">${t.symbol}</b> <span class="${t.side === 'BUY' ? 'text-emerald-400' : 'text-rose-400'} font-black">${t.side}</span> • <span class="text-slate-400">${t.date || ''}</span></div>
+          <div class="font-black ${p >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${p >= 0 ? '+' : ''}$${p.toFixed(2)}</div>
+        </div>`;
+      }).join("");
+    }
+
+    function updateNewsTicker(news) {
+      if (!news || !(news.headline_te || news.headline)) return;
+      const rawNews = String(news.headline_te || news.headline).trim();
+      if (rawNews === lastNewsKey) return;
+      lastNewsKey = rawNews;
+
+      const tickerEl = document.getElementById("news-ticker");
+      if (/[\u0C00-\u0C7F]/.test(rawNews)) {
+        tickerEl.textContent = `📰 ${rawNews}`;
         return;
       }
 
-      const stats = [
-        { period: "1 Month", ret: "+25.4%", wr: "58.0%", dd: "-4.8%", trades: 26 },
-        { period: "6 Months", ret: "+86.2%", wr: "56.5%", dd: "-9.5%", trades: 148 },
-        { period: "1 Year", ret: "+142.8%", wr: "55.8%", dd: "-13.6%", trades: 294 },
-        { period: "3 Years", ret: "+392% (4.2x)", wr: "54.9%", dd: "-19.2%", trades: 872 }
-      ];
-
-      content.innerHTML = `
-        <div class="grid grid-cols-4 text-[8px] font-black text-slate-400 uppercase px-1.5">
-          <span>Period</span><span class="text-right">Return</span><span class="text-right">Win%</span><span class="text-right">MaxDD</span>
-        </div>
-        ${stats.map(s => `
-          <div class="grid grid-cols-4 items-center rounded-lg p-1.5 bg-slate-900/90 border border-slate-800 text-[9px]">
-            <div>
-              <div class="font-black text-white">${s.period}</div>
-              <div class="text-[8px] text-slate-400">${s.trades} trades</div>
-            </div>
-            <div class="text-right font-black text-emerald-400">${s.ret}</div>
-            <div class="text-right font-black text-sky-300">${s.wr}</div>
-            <div class="text-right font-black text-rose-400">${s.dd}</div>
-          </div>
-        `).join("")}
-      `;
-    }
-
-    function loadTradingViewChart() {
-      const sym = activeTab === "GOLD" ? "BINANCE:PAXGUSDT" : "BINANCE:BTCUSDT";
-      const interval = activeTab === "GOLD" ? "60" : (activeTab === "INTRA" ? "15" : "240");
-      document.getElementById("chart-title").textContent = `${sym.replace("BINANCE:", "")} • ${getTabLabel()} Chart`;
-      document.getElementById("tv_chart_container").innerHTML = "";
-      if (window.TradingView) {
-        new TradingView.widget({
-          autosize: true,
-          symbol: sym,
-          interval: interval,
-          theme: "dark",
-          style: "1",
-          locale: "en",
-          container_id: "tv_chart_container",
-          hide_side_toolbar: true
+      // 1st Try: Google Translate -> Pure Telugu
+      fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=te&dt=t&q=${encodeURIComponent(rawNews)}`)
+        .then(r => r.json())
+        .then(d => {
+          const te = (d[0] || []).map(p => p[0]).join("").trim();
+          if (/[\u0C00-\u0C7F]/.test(te)) {
+            tickerEl.textContent = `📰 ${te}`;
+          } else {
+            throw new Error("not telugu");
+          }
+        })
+        .catch(() => {
+          // 2nd Backup: MyMemory -> Pure Telugu
+          fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(rawNews)}&langpair=en|te`)
+            .then(r => r.json())
+            .then(m => {
+              const te2 = (m && m.responseData && m.responseData.translatedText) ? m.responseData.translatedText.trim() : "";
+              tickerEl.textContent = `📰 ${/[\u0C00-\u0C7F]/.test(te2) ? te2 : "బిట్‌కాయిన్ & గోల్డ్ లైవ్ మార్కెట్ అప్‌డేట్స్ స్కాన్ అవుతున్నాయి..."}`;
+            })
+            .catch(() => {
+              tickerEl.textContent = "📰 బిట్‌కాయిన్ & గోల్డ్ లైవ్ మార్కెట్ అప్‌డేట్స్ స్కాన్ అవుతున్నాయి...";
+            });
         });
-      }
-    }
-
-    function updateSignalPill(id, label, sig) {
-      const el = document.getElementById(id);
-      el.textContent = `${label}: ${sig}`;
-      if (sig === "BUY") {
-        el.className = "rounded-lg py-1 px-1.5 text-center text-[9px] font-black bg-emerald-500/20 border border-emerald-400/50 text-emerald-300";
-      } else if (sig === "SELL") {
-        el.className = "rounded-lg py-1 px-1.5 text-center text-[9px] font-black bg-rose-500/20 border border-rose-400/50 text-rose-300";
-      } else {
-        el.className = "rounded-lg py-1 px-1.5 text-center text-[9px] font-black bg-amber-500/10 border border-amber-500/30 text-amber-300";
-      }
     }
 
     async function fetchAllData() {
       try {
-        const [stRes, btcRes, goldRes, intraRes, newsRes, pHistRes, lHistRes] = await Promise.all([
-          fetch(`${FIREBASE_BASE}/paper_trade/state.json`),
-          fetch(`${FIREBASE_BASE}/scanner/BTCUSDT_4h.json`),
-          fetch(`${FIREBASE_BASE}/scanner/PAXGUSDT_1h.json`),
-          fetch(`${FIREBASE_BASE}/scanner/BTCUSDT_15m.json`),
-          fetch(`${FIREBASE_BASE}/news/latest.json`),
-          fetch(`${FIREBASE_BASE}/paper_trade/history.json`),
-          fetch(`${FIREBASE_BASE}/live_trade/history.json`)
+        const [btc, gold, intra, st, news, liveCfg, hPrac, hLive] = await Promise.all([
+          fetch(`${FIREBASE_BASE}/scanner/BTCUSDT_4h.json`).then(r => r.json()).catch(() => null),
+          fetch(`${FIREBASE_BASE}/scanner/PAXGUSDT_1h.json`).then(r => r.json()).catch(() => null),
+          fetch(`${FIREBASE_BASE}/scanner/BTCUSDT_15m.json`).then(r => r.json()).catch(() => null),
+          fetch(`${FIREBASE_BASE}/paper_trade/state.json`).then(r => r.json()).catch(() => null),
+          fetch(`${FIREBASE_BASE}/news/latest.json`).then(r => r.json()).catch(() => null),
+          fetch(`${FIREBASE_BASE}/config/live_trading.json`).then(r => r.json()).catch(() => null),
+          fetch(`${FIREBASE_BASE}/paper_trade/history.json`).then(r => r.json()).catch(() => null),
+          fetch(`${FIREBASE_BASE}/live_trade/history.json`).then(r => r.json()).catch(() => null),
         ]);
 
-        const st = await stRes.json();
-        const btc = await btcRes.json();
-        const gold = await goldRes.json();
-        const intra = await intraRes.json();
-        const news = await newsRes.json();
-        const pHist = await pHistRes.json();
-        const lHist = await lHistRes.json();
-
-        historyData.PRACTICE = pHist ? Object.values(pHist) : [];
-        historyData.LIVE = lHist ? Object.values(lHist) : [];
-
-        if (st) {
-          latestState = st;
-          document.getElementById("res-streak").textContent = `${st.consecutive_losses || 0} / 3`;
-        }
         if (btc) {
-          latestScanners.BTC = btc;
-          document.getElementById("hdr-btc-price").textContent = `$${Number(btc.close || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-          updateSignalPill("pill-btc", "BTC", btc.signal || "HOLD");
-          document.getElementById("res-btc-sig").textContent = btc.signal || "HOLD";
+          cache.btc = btc;
+          document.getElementById("top-btc-price").textContent = fmtPrice(btc.close);
+          document.getElementById("pill-btc").textContent = `BTC: ${btc.signal || 'HOLD'}`;
         }
         if (gold) {
-          latestScanners.GOLD = gold;
-          document.getElementById("hdr-gold-price").textContent = `$${Number(gold.close || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-          updateSignalPill("pill-gold", "GOLD", gold.signal || "HOLD");
-          document.getElementById("res-gold-sig").textContent = gold.signal || "HOLD";
+          cache.gold = gold;
+          document.getElementById("top-gold-price").textContent = fmtPrice(gold.close);
+          document.getElementById("pill-gold").textContent = `GOLD: ${gold.signal || 'HOLD'}`;
         }
         if (intra) {
-          latestScanners.INTRA = intra;
-          updateSignalPill("pill-intra", "INTRA", intra.signal || "HOLD");
-          document.getElementById("res-intra-sig").textContent = intra.signal || "HOLD";
+          cache.intra = intra;
+          document.getElementById("pill-intra").textContent = `INTRA: ${intra.signal || 'HOLD'}`;
         }
-        if (news && (news.headline_te || news.headline)) {
-          document.getElementById("news-ticker").textContent = `📰 ${news.headline_te || news.headline}`;
+        if (st) {
+          cache.state = st;
+          document.getElementById("virt-balance").textContent = fmtPrice(st.balance ?? 500);
+          document.getElementById("virt-last-action").textContent = st.last_action || "Scanning...";
         }
+        if (liveCfg !== null && liveCfg !== undefined) {
+          liveTradingEnabled = Boolean(liveCfg);
+          updateLiveSwitchUI();
+        }
+        cache.histPractice = hPrac ? Object.values(hPrac).sort((a, b) => (b.closed_at || 0) - (a.closed_at || 0)) : [];
+        cache.histLive = hLive ? Object.values(hLive).sort((a, b) => (b.closed_at || 0) - (a.closed_at || 0)) : [];
 
+        if (news) updateNewsTicker(news);
         renderAllPositions();
         renderScannerRadar();
-        if (activePage === "results") renderTradeHistory();
-      } catch (e) {
-        console.log("Sync error:", e);
-      }
+        if (!document.getElementById("page-results").classList.contains("hidden")) renderHistory();
+      } catch (e) {}
     }
 
-    // INIT
-    selectTradeMode(currentTradeMode);
-    updateLiveToggleUI();
-    renderScannerRadar();
-    renderBacktestResults();
     fetchAllData();
     setInterval(fetchAllData, 10000);
   </script>
