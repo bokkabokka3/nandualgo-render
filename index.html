@@ -5,6 +5,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nandu Algo — Live BTC & Gold Dashboard</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
@@ -149,15 +152,19 @@
           <div class="rounded-xl p-3 bg-slate-900/80 border border-slate-800 space-y-1">
             <div class="flex justify-between text-[11px] text-slate-400">
               <span>VIRTUAL BALANCE</span>
-              <span id="slotSplitText" class="text-sky-300 font-semibold">$500 + $500 Slots</span>
+              <span id="slotSplitText" class="text-sky-300 font-semibold">$250 + $250 Slots</span>
             </div>
-            <div id="virtualBalance" class="text-2xl font-extrabold text-white">$1,000.00</div>
+            <div id="virtualBalance" class="text-2xl font-extrabold text-white">$500.00</div>
           </div>
 
-          <div id="activeSlotsList" class="space-y-2 text-xs">
-            <div class="rounded-xl p-3 bg-slate-900/70 border border-slate-800 text-center">
-              <div class="text-xs font-bold text-slate-300">No Active Trades</div>
-              <div class="text-[11px] text-amber-300/90 font-semibold mt-0.5">Status: HOLD — Scanning...</div>
+          <!-- Always shows Slot 1 & Slot 2 Status clearly -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-[10px] text-slate-400 font-semibold px-0.5">
+              <span>TRADING SLOTS (MAX 2)</span>
+              <span id="slotsCountText" class="text-emerald-300">0 / 2 Active</span>
+            </div>
+            <div id="activeSlotsList" class="space-y-2 text-xs">
+              <!-- Populated dynamically with SLOT 1 and SLOT 2 cards -->
             </div>
           </div>
 
@@ -339,7 +346,7 @@
     const BINANCE_INTRA_KLINES = "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=40";
 
     let activeTab = "BTC";
-    let virtualBalance = 1000.0;
+    let virtualBalance = 500.0;
     let positions = [];
     let currentPrice = 0;
     let currentGoldPrice = 0;
@@ -756,33 +763,44 @@
       const slotAmt = (virtualBalance / 2).toFixed(0);
       document.getElementById("slotSplitText").textContent = `$${slotAmt} + $${slotAmt} Slots`;
 
-      const filtered = getActiveTabPositions();
+      const countEl = document.getElementById("slotsCountText");
+      if (countEl) {
+        countEl.textContent = `${positions.length} / 2 Active`;
+        countEl.className = positions.length >= 2 ? "text-amber-300 font-bold" : "text-emerald-300 font-bold";
+      }
+
       const listEl = document.getElementById("activeSlotsList");
       let totalPnl = 0;
       let html = "";
 
-      if (filtered.length === 0) {
-        const tabLabel = activeTab === "GOLD" ? "GOLD 1H" : (activeTab === "INTRA" ? "INTRA 15M" : "BTC 4H");
-        const scannerObj = activeTab === "GOLD" ? latestGoldScanner : (activeTab === "INTRA" ? latestIntraScanner : latestBtcScanner);
-        const st = (scannerObj && scannerObj.signal) ? scannerObj.signal : "HOLD";
-        html = `<div class="rounded-xl p-3 bg-slate-900/70 border border-slate-800/90 text-center space-y-1">
-          <div class="text-xs font-bold text-slate-300">No Active ${tabLabel} Trades</div>
-          <div class="text-[11px] text-amber-300/90 font-semibold">Status: ${st} — Scanning for signal...</div>
-        </div>`;
-      } else {
-        for (let i = 0; i < filtered.length; i++) {
-          const p = filtered[i];
-          const sym = p.symbol || "BTCUSDT";
+      // Always render BOTH SLOT 1 and SLOT 2 clearly
+      for (let i = 0; i < 2; i++) {
+        const slotNum = i + 1;
+        if (i < positions.length) {
+          const p = positions[i];
+          const sym = (p.symbol || "BTCUSDT").toUpperCase();
+          const eng = (p.engine || "").toUpperCase();
           const curP = sym === "PAXGUSDT" ? (currentGoldPrice || p.entry) : (currentPrice || p.entry);
           const diff = p.side === "BUY" ? (curP - p.entry) : (p.entry - curP);
           const pnl = diff * p.size;
           totalPnl += pnl;
           const sign = pnl >= 0 ? "+" : "";
           const pnlCls = pnl >= 0 ? "text-emerald-400" : "text-rose-400";
-          const label = sym === "PAXGUSDT" ? "GOLD" : (activeTab === "INTRA" ? "BTC 15M" : "BTC 4H");
-          html += `<div class="rounded-xl p-2.5 bg-slate-900/70 border border-slate-800 flex justify-between items-center">
-            <span class="font-bold ${p.side === "BUY" ? "text-emerald-300" : "text-rose-300"}">${label} ${p.side} @ $${Number(p.entry).toFixed(2)}</span>
-            <span class="font-extrabold ${pnlCls}">${sign}$${pnl.toFixed(2)}</span>
+          const label = sym === "PAXGUSDT" ? "GOLD 1H" : (eng.includes("15M") || sym === "BTCUSDT_15M" ? "INTRA 15M" : "BTC 4H");
+          html += `<div class="rounded-xl p-2.5 bg-slate-900/80 border border-emerald-500/35 flex justify-between items-center">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-extrabold shrink-0">SLOT ${slotNum}</span>
+              <span class="font-bold truncate ${p.side === "BUY" ? "text-emerald-300" : "text-rose-300"}">${label} ${p.side} @ $${Number(p.entry).toFixed(2)}</span>
+            </div>
+            <span class="font-extrabold shrink-0 ${pnlCls}">${sign}$${pnl.toFixed(2)}</span>
+          </div>`;
+        } else {
+          html += `<div class="rounded-xl p-2.5 bg-slate-950/50 border border-dashed border-slate-700/80 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+              <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[9px] font-extrabold">SLOT ${slotNum}</span>
+              <span class="font-semibold text-slate-400">EMPTY — Waiting for signal...</span>
+            </div>
+            <span class="text-[10px] font-bold text-amber-300/90">READY</span>
           </div>`;
         }
       }
