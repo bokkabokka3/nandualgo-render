@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import json
 import os
 import threading
@@ -12,6 +14,12 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 # ==============================================================================
 FIREBASE_BASE = os.getenv("FIREBASE_BASE", "https://nandu-algo-default-rtdb.firebaseio.com").rstrip("/")
 BINANCE_BASE = os.getenv("BINANCE_BASE", "https://data-api.binance.vision/api/v3/klines")
+
+# Delta Exchange API Configuration
+DELTA_API_KEY = os.getenv("DELTA_API_KEY", "").strip()
+DELTA_API_SECRET = os.getenv("DELTA_API_SECRET", "").strip()
+DELTA_BASE_URL = os.getenv("DELTA_BASE_URL", "https://cdn-ind.testnet.deltaex.org").rstrip("/")
+LIVE_TRADING = os.getenv("LIVE_TRADING", "false").lower() in ("1", "true", "yes")
 
 BTC_SYMBOL = "BTCUSDT"
 BTC_INTERVAL = "4h"
@@ -57,12 +65,13 @@ BEAR_WORDS = [
 _TRANSLATE_CACHE = {}
 _TRANSLATE_COOLDOWN_UNTIL = {"google": 0, "mymemory": 0}
 _LAST_NEWS_TS = 0
+_DELTA_PRODUCTS_CACHE = {}
 
 # ==============================================================================
-# 2. HTTP & FIREBASE HELPERS
+# 2. HTTP, FIREBASE & DELTA EXCHANGE API HELPERS
 # ==============================================================================
 def fetch_json(url, timeout=15):
-    req = urllib.request.Request(url, headers={"User-Agent": "NanduAlgoRender/3.2"})
+    req = urllib.request.Request(url, headers={"User-Agent": "NanduAlgoRender/3.3"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -80,12 +89,78 @@ def firebase_put(path, data):
             f"{FIREBASE_BASE}/{path}.json",
             data=body,
             method="PUT",
-            headers={"Content-Type": "application/json", "User-Agent": "NanduAlgoRender/3.2"}
+            headers={"Content-Type": "application/json", "User-Agent": "NanduAlgoRender/3.3"}
         )
         with urllib.request.urlopen(req, timeout=15) as resp:
             return resp.status
     except Exception as e:
         print(f"[FB PUT ERROR] {path}: {e}", flush=True)
+        return None
+
+def _delta_sign(method, path, query_string, payload_str, timestamp):
+    message = method + timestamp + path + query_string + payload_str
+    return hmac.new(
+        DELTA_API_SECRET.encode("utf-8"),
+        message.encode("utf-8"),
+        hashlib.sha256
+    ).hexdigest()
+
+def delta_get_product_id(symbol):
+    delta_sym = "BTCUSD" if "BTC" in symbol else ("PAXGUSD" if "PAXG" in symbol else symbol)
+    if delta_sym in _DELTA_PRODUCTS_CACHE:
+        return _DELTA_PRODUCTS_CACHE[delta_sym]
+    try:
+        res = fetch_json(f"{DELTA_BASE_URL}/v2/products")
+        for prod in res.get("result", []):
+            s = prod.get("symbol", "")
+            if s:
+                _DELTA_PRODUCTS_CACHE[s] = prod.get("id")
+        return _DELTA_PRODUCTS_CACHE.get(delta_sym)
+    except Exception as e:
+        print(f"[DELTA PRODUCT ERROR] {symbol}: {e}", flush=True)
+        return None
+
+def place_delta_order(symbol, side, size_usd, entry_price, reduce_only=False):
+    if not LIVE_TRADING:
+        print(f"[DELTA DRY] {side} {symbol} ~${size_usd:.2f} @ ${entry_price:.2f} (reduce_only={reduce_only})", flush=True)
+        return None
+    if not DELTA_API_KEY or not DELTA_API_SECRET:
+        print("[DELTA ERROR] Missing DELTA_API_KEY or DELTA_API_SECRET in Render Env!", flush=True)
+        return None
+    product_id = delta_get_product_id(symbol)
+    if not product_id:
+        print(f"[DELTA ERROR] Product ID not found for {symbol}", flush=True)
+        return None
+
+    qty = max(1, int(size_usd / max(1.0, entry_price) * 1000)) if "BTC" in symbol else max(1, int(size_usd / max(1.0, entry_price)))
+    payload = {
+        "product_id": product_id,
+        "size": qty,
+        "side": side.lower(),
+        "order_type": "market_order",
+        "reduce_only": reduce_only,
+    }
+    payload_str = json.dumps(payload, separators=(",", ":"))
+    path = "/v2/orders"
+    ts = str(int(time.time()))
+    sig = _delta_sign("POST", path, "", payload_str, ts)
+
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "api-key": DELTA_API_KEY,
+        "timestamp": ts,
+        "signature": sig,
+        "User-Agent": "NanduAlgoRender/3.3",
+    }
+    try:
+        req = urllib.request.Request(f"{DELTA_BASE_URL}{path}", data=payload_str.encode("utf-8"), method="POST", headers=headers)
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            out = json.loads(resp.read().decode("utf-8"))
+            print(f"[DELTA ORDER OK] {side} {symbol} qty={qty}: {out.get('success')}", flush=True)
+            return out
+    except Exception as e:
+        print(f"[DELTA ORDER ERROR] {symbol} {side}: {e}", flush=True)
         return None
 
 # ==============================================================================
@@ -353,7 +428,7 @@ def analyze_btc_15m():
     return payload
 
 # ==============================================================================
-# 5. $500 10x LEVERAGE + AVERAGE-IN (DCA) + SMART SLOT ROTATION + STREAK PAUSE
+# 5. $500 10x LEVERAGE + DCA + PYRAMIDING + SMART SLOT ROTATION + DELTA API
 # ==============================================================================
 def _calc_pnl_net(pos, exit_price):
     gross = (exit_price - pos["entry"]) * pos["size"] if pos["side"] == "BUY" else (pos["entry"] - exit_price) * pos["size"]
@@ -379,7 +454,6 @@ def update_paper_bot(btc, gold, btc_15m=None):
         atrs["BTCUSDT_15M"] = btc_15m["atr14"]
         engines_map["BTCUSDT_15M"] = btc_15m
 
-    # 1. Average-in (DCA with 10x leverage) + trailing stop + SL/TP exits
     remaining = []
     for p in positions:
         sym = p.get("symbol", BTC_SYMBOL)
@@ -418,7 +492,6 @@ def update_paper_bot(btc, gold, btc_15m=None):
                 p["last_avg_px"] = cur
                 eng_data = engines_map.get(sym, {})
                 if should_pyramid:
-                    # Move SL to Breakeven on pyramid add so original profit is protected
                     p["sl"] = round(avg_entry, 4)
                     if eng_data.get("tp") is not None:
                         p["tp"] = eng_data["tp"]
@@ -429,11 +502,18 @@ def update_paper_bot(btc, gold, btc_15m=None):
                     if eng_data.get("tp") is not None:
                         p["tp"] = eng_data["tp"]
                     last_action = f"AVG #{p['tranches']} {sym} {side} {lev:.0f}x @ ${avg_entry:.2f}"
+                place_delta_order(sym, side, add_notional, cur, reduce_only=False)
+
+        sl = p.get("sl")
+        tp = p.get("tp")
+        hit_sl = (side == "BUY" and sl and cur <= sl) or (side == "SELL" and sl and cur >= sl)
         hit_tp = (side == "BUY" and tp and cur >= tp) or (side == "SELL" and tp and cur <= tp)
         if hit_sl or hit_tp:
             exit_px = float(sl if hit_sl else tp)
             pnl = _calc_pnl_net(p, exit_px)
             balance += pnl
+            close_side = "SELL" if side == "BUY" else "BUY"
+            place_delta_order(sym, close_side, float(p.get("notional_usd", 0.0)), exit_px, reduce_only=True)
             reason = "TP Hit" if hit_tp else "Trail/SL Hit"
             if pnl < 0:
                 streak_losses += 1
@@ -446,7 +526,6 @@ def update_paper_bot(btc, gold, btc_15m=None):
             remaining.append(p)
     positions = remaining
 
-    # 2. Streak pause check
     if now < paused_until:
         firebase_put("paper_trade/state", {
             "budget_usd": BOT_BUDGET_USD,
@@ -456,12 +535,12 @@ def update_paper_bot(btc, gold, btc_15m=None):
             "consecutive_losses": streak_losses,
             "paused_until": paused_until,
             "dry_run": DRY_RUN,
+            "live_trading": LIVE_TRADING,
             "last_action": f"Paused ({streak_losses} losses)",
             "updated_at": now,
         })
         return
 
-    # 3. Scan signals & slot rotation
     all_engines = [btc, gold] + ([btc_15m] if btc_15m else [])
     candidates = [d for d in all_engines if d.get("signal") in ("BUY", "SELL")]
     candidates.sort(key=lambda x: float(x.get("score", 1.0)), reverse=True)
@@ -496,8 +575,11 @@ def update_paper_bot(btc, gold, btc_15m=None):
 
             if swap_idx is not None:
                 old_p = positions.pop(swap_idx)
-                realized = _calc_pnl_net(old_p, prices.get(old_p["symbol"], old_p["entry"]))
+                old_px = prices.get(old_p["symbol"], old_p["entry"])
+                realized = _calc_pnl_net(old_p, old_px)
                 balance += realized
+                close_side = "SELL" if old_p["side"] == "BUY" else "BUY"
+                place_delta_order(old_p["symbol"], close_side, float(old_p.get("notional_usd", 0.0)), old_px, reduce_only=True)
                 if realized < 0:
                     streak_losses += 1
                     if streak_losses >= MAX_CONSECUTIVE_LOSSES:
@@ -533,6 +615,7 @@ def update_paper_bot(btc, gold, btc_15m=None):
                 "tp": data["tp"],
                 "opened_at": now,
             })
+            place_delta_order(sym, sig, first_notional, entry, reduce_only=False)
             last_action = f"AVG #1 {sym} {sig} {LEVERAGE:.0f}x Margin ${first_margin:.0f} (Size ${first_notional:.0f}) @ ${entry:.2f}"
 
     firebase_put("paper_trade/state", {
@@ -543,12 +626,13 @@ def update_paper_bot(btc, gold, btc_15m=None):
         "consecutive_losses": streak_losses,
         "paused_until": paused_until,
         "dry_run": DRY_RUN,
+        "live_trading": LIVE_TRADING,
         "last_action": last_action,
         "updated_at": now,
     })
 
 # ==============================================================================
-# 6. TELUGU TRANSLATION (CACHED + COOLDOWN) & LIVE NEWS SENTIMENT
+# 6. TELUGU TRANSLATION & LIVE NEWS SENTIMENT
 # ==============================================================================
 def translate_to_telugu(text):
     if not text:
@@ -560,7 +644,6 @@ def translate_to_telugu(text):
         return _TRANSLATE_CACHE[clean_text]
 
     now = int(time.time())
-
     if now >= _TRANSLATE_COOLDOWN_UNTIL["google"]:
         try:
             q = urllib.parse.quote(clean_text)
@@ -644,7 +727,7 @@ def worker_loop():
                 fetch_rss_sentiment("https://cointelegraph.com/rss/tag/bitcoin", "news/latest")
                 fetch_rss_sentiment("https://news.google.com/rss/search?q=gold+price+XAUUSD&hl=en-US&gl=US&ceid=US:en", "news/gold")
                 _LAST_NEWS_TS = now
-            print(f"[SYNC OK] BTC4H:${btc['close']} ({btc['signal']}) | BTC15M:${btc_15m['close']} ({btc_15m['signal']}) | GOLD:${gold['close']} ({gold['signal']})", flush=True)
+            print(f"[SYNC OK] BTC4H:${btc['close']} ({btc['signal']}) | BTC15M:${btc_15m['close']} ({btc_15m['signal']}) | GOLD:${gold['close']} ({gold['signal']}) | LIVE={LIVE_TRADING}", flush=True)
         except Exception as e:
             print(f"[LOOP ERROR] {e}", flush=True)
         time.sleep(SCAN_INTERVAL_SEC)
