@@ -44,15 +44,15 @@
   </style>
 </head>
 <body class="pb-24 px-3 pt-3 sm:p-5 overflow-x-hidden">
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="text-base font-bold text-white">Virtual Trading Board</h2>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">AUTO BOT ON</span>
-          </div>
-          <div class="flex items-center justify-between gap-2">
-            <p id="autoActionText" class="text-[11px] text-slate-400 truncate flex-1">Auto Bot: Waiting for BTC/GOLD signals...</p>
-            <button type="button" onclick="openStrategyModal()" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold tracking-wider bg-amber-400/15 text-amber-300 border border-amber-400/30 hover:bg-amber-400/25 transition shrink-0">
-              VIEW STRATEGY
-            </button>
+  <div class="max-w-lg mx-auto space-y-3 w-full">
+
+    <!-- Compact Mobile App Header -->
+    <header class="glass rounded-2xl p-3 shadow-xl space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="relative w-10 h-10 shrink-0 rounded-xl overflow-hidden border border-sky-400/40 bg-slate-900 shadow-lg">
+            <img src="/avatar.jpg" alt="Nandu" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+            <div class="hidden w-full h-full items-center justify-center bg-gradient-to-br from-sky-500 to-indigo-600 text-white font-extrabold text-sm">N</div>
           </div>
           <div class="min-w-0">
             <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">Nandu Algo</h1>
@@ -67,10 +67,10 @@
             <span id="livePrice" class="text-xs font-extrabold text-sky-400">$--</span>
             <span id="goldPrice" class="text-xs font-extrabold text-amber-300">$--</span>
           </div>
-          <div class="flex items-center justify-end gap-1 mt-0.5">
-            <span id="signalBadge" class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-400/30">BTC: HOLD</span>
-            <span id="goldSignalBadge" class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-400/30">GOLD: HOLD</span>
-            <span id="intraSignalBadge" class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-400/30">INTRA: HOLD</span>
+          <div class="flex items-center justify-end gap-1.5 mt-1">
+            <span id="signalBadge" class="px-2 py-1 rounded-lg text-[10px] font-extrabold tracking-wide bg-amber-500/20 text-amber-300 border border-amber-400/40 shadow-sm">BTC: HOLD</span>
+            <span id="goldSignalBadge" class="px-2 py-1 rounded-lg text-[10px] font-extrabold tracking-wide bg-amber-500/20 text-amber-300 border border-amber-400/40 shadow-sm">GOLD: HOLD</span>
+            <span id="intraSignalBadge" class="px-2 py-1 rounded-lg text-[10px] font-extrabold tracking-wide bg-amber-500/20 text-amber-300 border border-amber-400/40 shadow-sm">INTRA: HOLD</span>
           </div>
         </div>
       </div>
@@ -105,7 +105,7 @@
     <!-- PAGE 2: TRADE (with Compact Mini Radar + VIEW Button) -->
     <div id="page-trade" class="page-view active space-y-3">
 
-      <!-- Mini Live Radar Bar (Tap to Open Full Map & News Modal) -->
+      <!-- Mini Live Radar Bar (Tap to Open Full Map, Setup Rules & News Modal) -->
       <div onclick="openRadarModal()" class="glass rounded-2xl p-3 shadow-xl flex items-center justify-between gap-3 cursor-pointer hover:border-sky-400/50 transition active:scale-[0.99]">
         <div class="flex items-center gap-3 min-w-0">
           <div id="miniRadarCircle" class="relative w-12 h-12 shrink-0 rounded-full border border-sky-500/40 bg-slate-950/90 overflow-hidden shadow-inner">
@@ -135,11 +135,16 @@
       <!-- Virtual Trading Board -->
       <section class="glass rounded-2xl p-4 shadow-xl flex flex-col justify-between gap-3.5">
         <div class="space-y-3">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Virtual Trading Board</h2>
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">AUTO BOT ON</span>
           </div>
-          <p id="autoActionText" class="text-[11px] text-slate-400 truncate">Auto Bot: Waiting for BTC/GOLD signals...</p>
+          <div class="flex items-center justify-between gap-2">
+            <p id="autoActionText" class="text-[11px] text-slate-400 truncate flex-1">Auto Bot: Waiting for BTC/GOLD signals...</p>
+            <button type="button" onclick="openStrategyModal()" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold tracking-wider bg-amber-400/15 text-amber-300 border border-amber-400/30 hover:bg-amber-400/25 transition shrink-0">
+              VIEW STRATEGY
+            </button>
+          </div>
 
           <div class="rounded-xl p-3 bg-slate-900/80 border border-slate-800 space-y-1">
             <div class="flex justify-between text-[11px] text-slate-400">
@@ -210,9 +215,9 @@
     <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 hidden glass px-4 py-2.5 rounded-xl text-xs font-semibold text-white shadow-2xl border border-emerald-500/40 z-50 whitespace-nowrap"></div>
   </div>
 
-  <!-- FULL RADAR & NEWS MODAL (Opens on tapping Mini Radar / VIEW) -->
+  <!-- FULL RADAR, SETUP RULES & NEWS MODAL (Opens on tapping Mini Radar / VIEW) -->
   <div id="radarModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-3" onclick="if(event.target.id==='radarModal') closeRadarModal()">
-    <div class="max-w-lg w-full space-y-3">
+    <div class="max-w-lg w-full max-h-[88vh] overflow-y-auto space-y-3 pr-0.5">
       <div class="glass rounded-2xl p-4 shadow-2xl border border-slate-600/50 space-y-3">
         <div class="flex items-center justify-between">
           <h2 id="radarTitle" class="text-sm font-bold text-white">Setup Radar (BTC 4H)</h2>
@@ -245,6 +250,19 @@
               <span id="radarSignal" class="font-extrabold text-amber-300">HOLD</span>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- Engine Trading Setup Conditions & Rules inside VIEW Modal -->
+      <div class="glass rounded-2xl p-4 shadow-2xl border border-slate-600/50 space-y-2.5">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <div>
+            <h3 id="radarRulesTitle" class="text-xs font-extrabold text-amber-300 tracking-wide">BTC 4H — Setup Conditions & Rules</h3>
+            <p id="radarRulesSub" class="text-[10px] text-slate-400">Engine: BTC_B9_4H • Trailing Stop</p>
+          </div>
+        </div>
+        <div id="radarRulesBody" class="space-y-2 text-[11px] text-slate-200">
+          <!-- Populated dynamically based on activeTab -->
         </div>
       </div>
 
@@ -331,7 +349,93 @@
     let latestBtcNews = null;
     let latestGoldNews = null;
 
+    function getStrategyDetails(tab) {
+      if (tab === "BTC") {
+        return {
+          title: "BTC 4H — Setup Conditions & Rules",
+          sub: "Engine: BTC_B9_4H • 10x Leverage • Trailing Stop",
+          html: `
+            <div class="rounded-xl p-3 bg-emerald-500/10 border border-emerald-500/30 space-y-1">
+              <div class="font-extrabold text-emerald-300">🟢 BUY (Long) ఎప్పుడు తీసుకుంటుంది?</div>
+              <p class="text-[11px] text-slate-300">1. <b>EMA 50 &gt; EMA 200</b> (పెద్ద ట్రెండ్ Bullish గా ఉండాలి)</p>
+              <p class="text-[11px] text-slate-300">2. గత 20 క్యాండిల్స్ రేంజ్‌లో ధర <b>≥ 45% (0.45)</b> పైన ఉండాలి</p>
+              <p class="text-[11px] text-slate-300">3. క్యాండిల్ <b>గ్రీన్ (Close &gt; Open)</b> లో క్లోజ్ కావాలి</p>
+            </div>
+            <div class="rounded-xl p-3 bg-rose-500/10 border border-rose-500/30 space-y-1">
+              <div class="font-extrabold text-rose-300">🔴 SELL (Short) ఎప్పుడు తీసుకుంటుంది?</div>
+              <p class="text-[11px] text-slate-300">1. <b>EMA 50 &lt; EMA 200</b> (పెద్ద ట్రెండ్ Bearish గా ఉండాలి)</p>
+              <p class="text-[11px] text-slate-300">2. గత 20 క్యాండిల్స్ రేంజ్ పై నుండి <b>≥ 45% (0.45)</b> కింద ఉండాలి</p>
+              <p class="text-[11px] text-slate-300">3. క్యాండిల్ <b>రెడ్ (Close &lt; Open)</b> లో క్లోజ్ కావాలి</p>
+            </div>
+            <div class="rounded-xl p-3 bg-slate-900/80 border border-slate-800 space-y-1">
+              <div class="font-extrabold text-sky-300">🛡️ SL / TP / Trailing &amp; Risk</div>
+              <p class="text-[11px] text-slate-300">• <b>Stop Loss (SL):</b> 1.6 × ATR(14)</p>
+              <p class="text-[11px] text-slate-300">• <b>Trailing Stop:</b> 3.5 × ATR(14) (ధర పెరిగే కొద్దీ SL పైకి వెళ్తుంది)</p>
+              <p class="text-[11px] text-slate-300">• <b>Max Hold:</b> 18 బార్స్ (4H) — ఆ తర్వాత TimeSwap</p>
+              <p class="text-[11px] text-slate-300">• <b>DCA:</b> 2 ట్రాంచ్‌లు (1.0 × ATR డౌన్ అయితే యావరేజ్ ఇన్)</p>
+            </div>
+          `
+        };
+      } else if (tab === "GOLD") {
+        return {
+          title: "GOLD 1H — Setup Conditions & Rules",
+          sub: "Engine: GOLD_EMA_1H • PAXGUSDT • 10x Leverage",
+          html: `
+            <div class="rounded-xl p-3 bg-emerald-500/10 border border-emerald-500/30 space-y-1">
+              <div class="font-extrabold text-emerald-300">🟢 BUY (Long) ఎప్పుడు తీసుకుంటుంది?</div>
+              <p class="text-[11px] text-slate-300">1. ధర <b>EMA 200</b> కంటే పైన ఉండాలి (Bullish Trend)</p>
+              <p class="text-[11px] text-slate-300">2. <b>EMA 21</b> కింద నుండి <b>EMA 50</b> ని పైకి క్రాస్ చేయాలి</p>
+            </div>
+            <div class="rounded-xl p-3 bg-rose-500/10 border border-rose-500/30 space-y-1">
+              <div class="font-extrabold text-rose-300">🔴 SELL (Short) ఎప్పుడు తీసుకుంటుంది?</div>
+              <p class="text-[11px] text-slate-300">1. ధర <b>EMA 200</b> కంటే కింద ఉండాలి (Bearish Trend)</p>
+              <p class="text-[11px] text-slate-300">2. <b>EMA 21</b> పై నుండి <b>EMA 50</b> ని కిందకి క్రాస్ చేయాలి</p>
+            </div>
+            <div class="rounded-xl p-3 bg-slate-900/80 border border-slate-800 space-y-1">
+              <div class="font-extrabold text-amber-300">🛡️ SL / TP &amp; Risk</div>
+              <p class="text-[11px] text-slate-300">• <b>Take Profit (TP):</b> 3.0 × ATR(14)</p>
+              <p class="text-[11px] text-slate-300">• <b>Stop Loss (SL):</b> 1.8 × ATR(14)</p>
+              <p class="text-[11px] text-slate-300">• <b>Max Hold:</b> 48 బార్స్ (1H)</p>
+            </div>
+          `
+        };
+      } else {
+        return {
+          title: "INTRA 15M — Setup Conditions & Rules",
+          sub: "Engine: BTC_15M_E200 • E200_TP2.0_SL1.8 • 10x",
+          html: `
+            <div class="rounded-xl p-3 bg-emerald-500/10 border border-emerald-500/30 space-y-1">
+              <div class="font-extrabold text-emerald-300">🟢 BUY (Long) ఎప్పుడు తీసుకుంటుంది?</div>
+              <p class="text-[11px] text-slate-300">1. <b>EMA 9</b> కింద నుండి <b>EMA 21</b> ని పైకి క్రాస్ చేయాలి</p>
+              <p class="text-[11px] text-slate-300">2. ధర <b>EMA 50 &amp; EMA 200</b> రెండింటి కంటే పైన ఉండాలి</p>
+              <p class="text-[11px] text-slate-300">3. <b>Volume ≥ 1.3x</b> (SMA 20 కంటే 30% ఎక్కువ వాల్యూమ్)</p>
+            </div>
+            <div class="rounded-xl p-3 bg-rose-500/10 border border-rose-500/30 space-y-1">
+              <div class="font-extrabold text-rose-300">🔴 SELL (Short) ఎప్పుడు తీసుకుంటుంది?</div>
+              <p class="text-[11px] text-slate-300">1. <b>EMA 9</b> పై నుండి <b>EMA 21</b> ని కిందకి క్రాస్ చేయాలి</p>
+              <p class="text-[11px] text-slate-300">2. ధర <b>EMA 50 &amp; EMA 200</b> రెండింటి కంటే కింద ఉండాలి</p>
+              <p class="text-[11px] text-slate-300">3. <b>Volume ≥ 1.3x</b> (SMA 20 కంటే 30% ఎక్కువ వాల్యూమ్)</p>
+            </div>
+            <div class="rounded-xl p-3 bg-slate-900/80 border border-slate-800 space-y-1">
+              <div class="font-extrabold text-emerald-300">🛡️ SL / TP &amp; Risk</div>
+              <p class="text-[11px] text-slate-300">• <b>Take Profit (TP):</b> 2.0 × ATR(14)</p>
+              <p class="text-[11px] text-slate-300">• <b>Stop Loss (SL):</b> 1.8 × ATR(14)</p>
+              <p class="text-[11px] text-slate-300">• <b>Max Hold:</b> 96 బార్స్ (15M = 24 గంటలు)</p>
+            </div>
+          `
+        };
+      }
+    }
+
     function openRadarModal() {
+      const details = getStrategyDetails(activeTab);
+      const rTitle = document.getElementById("radarRulesTitle");
+      const rSub = document.getElementById("radarRulesSub");
+      const rBody = document.getElementById("radarRulesBody");
+      if (rTitle) rTitle.textContent = details.title;
+      if (rSub) rSub.textContent = details.sub;
+      if (rBody) rBody.innerHTML = details.html;
+
       const m = document.getElementById("radarModal");
       if (!m) return;
       m.classList.remove("hidden");
@@ -346,80 +450,13 @@
     }
 
     function openStrategyModal() {
+      const details = getStrategyDetails(activeTab);
       const titleEl = document.getElementById("strategyModalTitle");
       const subEl = document.getElementById("strategyModalSub");
       const bodyEl = document.getElementById("strategyModalBody");
-      if (!bodyEl) return;
-
-      if (activeTab === "BTC") {
-        titleEl.textContent = "BTC 4H Strategy Logic";
-        subEl.textContent = "Engine: BTC_B9_4H • 10x Leverage • Trailing Stop";
-        bodyEl.innerHTML = `
-          <div class="rounded-xl p-3 bg-emerald-500/10 border border-emerald-500/30 space-y-1">
-            <div class="font-extrabold text-emerald-300">🟢 BUY (Long) ఎప్పుడు తీసుకుంటుంది?</div>
-            <p class="text-[11px] text-slate-300">1. <b>EMA 50 &gt; EMA 200</b> (పెద్ద ట్రెండ్ Bullish గా ఉండాలి)</p>
-            <p class="text-[11px] text-slate-300">2. గత 20 క్యాండిల్స్ రేంజ్‌లో ధర <b>≥ 45% (0.45)</b> పైన ఉండాలి</p>
-            <p class="text-[11px] text-slate-300">3. క్యాండిల్ <b>గ్రీన్ (Close &gt; Open)</b> లో క్లోజ్ కావాలి</p>
-          </div>
-          <div class="rounded-xl p-3 bg-rose-500/10 border border-rose-500/30 space-y-1">
-            <div class="font-extrabold text-rose-300">🔴 SELL (Short) ఎప్పుడు తీసుకుంటుంది?</div>
-            <p class="text-[11px] text-slate-300">1. <b>EMA 50 &lt; EMA 200</b> (పెద్ద ట్రెండ్ Bearish గా ఉండాలి)</p>
-            <p class="text-[11px] text-slate-300">2. గత 20 క్యాండిల్స్ రేంజ్ పై నుండి <b>≥ 45% (0.45)</b> కింద ఉండాలి</p>
-            <p class="text-[11px] text-slate-300">3. క్యాండిల్ <b>రెడ్ (Close &lt; Open)</b> లో క్లోజ్ కావాలి</p>
-          </div>
-          <div class="rounded-xl p-3 bg-slate-900/80 border border-slate-800 space-y-1">
-            <div class="font-extrabold text-sky-300">🛡️ SL / TP / Trailing &amp; Risk</div>
-            <p class="text-[11px] text-slate-300">• <b>Stop Loss (SL):</b> 1.6 × ATR(14)</p>
-            <p class="text-[11px] text-slate-300">• <b>Trailing Stop:</b> 3.5 × ATR(14) (ధర పెరిగే కొద్దీ SL పైకి వెళ్తుంది)</p>
-            <p class="text-[11px] text-slate-300">• <b>Max Hold:</b> 18 బార్స్ (4H) — ఆ తర్వాత TimeSwap</p>
-            <p class="text-[11px] text-slate-300">• <b>DCA:</b> 2 ట్రాంచ్‌లు (1.0 × ATR డౌన్ అయితే యావరేజ్ ఇన్)</p>
-          </div>
-        `;
-      } else if (activeTab === "GOLD") {
-        titleEl.textContent = "GOLD 1H Strategy Logic";
-        subEl.textContent = "Engine: GOLD_EMA_1H • PAXGUSDT • 10x Leverage";
-        bodyEl.innerHTML = `
-          <div class="rounded-xl p-3 bg-emerald-500/10 border border-emerald-500/30 space-y-1">
-            <div class="font-extrabold text-emerald-300">🟢 BUY (Long) ఎప్పుడు తీసుకుంటుంది?</div>
-            <p class="text-[11px] text-slate-300">1. ధర <b>EMA 200</b> కంటే పైన ఉండాలి (Bullish Trend)</p>
-            <p class="text-[11px] text-slate-300">2. <b>EMA 21</b> కింద నుండి <b>EMA 50</b> ని పైకి క్రాస్ చేయాలి</p>
-          </div>
-          <div class="rounded-xl p-3 bg-rose-500/10 border border-rose-500/30 space-y-1">
-            <div class="font-extrabold text-rose-300">🔴 SELL (Short) ఎప్పుడు తీసుకుంటుంది?</div>
-            <p class="text-[11px] text-slate-300">1. ధర <b>EMA 200</b> కంటే కింద ఉండాలి (Bearish Trend)</p>
-            <p class="text-[11px] text-slate-300">2. <b>EMA 21</b> పై నుండి <b>EMA 50</b> ని కిందకి క్రాస్ చేయాలి</p>
-          </div>
-          <div class="rounded-xl p-3 bg-slate-900/80 border border-slate-800 space-y-1">
-            <div class="font-extrabold text-amber-300">🛡️ SL / TP &amp; Risk</div>
-            <p class="text-[11px] text-slate-300">• <b>Take Profit (TP):</b> 3.0 × ATR(14)</p>
-            <p class="text-[11px] text-slate-300">• <b>Stop Loss (SL):</b> 1.8 × ATR(14)</p>
-            <p class="text-[11px] text-slate-300">• <b>Max Hold:</b> 48 బార్స్ (1H)</p>
-          </div>
-        `;
-      } else {
-        titleEl.textContent = "INTRA 15M Strategy Logic";
-        subEl.textContent = "Engine: BTC_15M_E200 • E200_TP2.0_SL1.8 • 10x";
-        bodyEl.innerHTML = `
-          <div class="rounded-xl p-3 bg-emerald-500/10 border border-emerald-500/30 space-y-1">
-            <div class="font-extrabold text-emerald-300">🟢 BUY (Long) ఎప్పుడు తీసుకుంటుంది?</div>
-            <p class="text-[11px] text-slate-300">1. <b>EMA 9</b> కింద నుండి <b>EMA 21</b> ని పైకి క్రాస్ చేయాలి</p>
-            <p class="text-[11px] text-slate-300">2. ధర <b>EMA 50 &amp; EMA 200</b> రెండింటి కంటే పైన ఉండాలి</p>
-            <p class="text-[11px] text-slate-300">3. <b>Volume ≥ 1.3x</b> (SMA 20 కంటే 30% ఎక్కువ వాల్యూమ్)</p>
-          </div>
-          <div class="rounded-xl p-3 bg-rose-500/10 border border-rose-500/30 space-y-1">
-            <div class="font-extrabold text-rose-300">🔴 SELL (Short) ఎప్పుడు తీసుకుంటుంది?</div>
-            <p class="text-[11px] text-slate-300">1. <b>EMA 9</b> పై నుండి <b>EMA 21</b> ని కిందకి క్రాస్ చేయాలి</p>
-            <p class="text-[11px] text-slate-300">2. ధర <b>EMA 50 &amp; EMA 200</b> రెండింటి కంటే కింద ఉండాలి</p>
-            <p class="text-[11px] text-slate-300">3. <b>Volume ≥ 1.3x</b> (SMA 20 కంటే 30% ఎక్కువ వాల్యూమ్)</p>
-          </div>
-          <div class="rounded-xl p-3 bg-slate-900/80 border border-slate-800 space-y-1">
-            <div class="font-extrabold text-emerald-300">🛡️ SL / TP &amp; Risk</div>
-            <p class="text-[11px] text-slate-300">• <b>Take Profit (TP):</b> 2.0 × ATR(14)</p>
-            <p class="text-[11px] text-slate-300">• <b>Stop Loss (SL):</b> 1.8 × ATR(14)</p>
-            <p class="text-[11px] text-slate-300">• <b>Max Hold:</b> 96 బార్స్ (15M = 24 గంటలు)</p>
-          </div>
-        `;
-      }
+      if (titleEl) titleEl.textContent = details.title;
+      if (subEl) subEl.textContent = details.sub;
+      if (bodyEl) bodyEl.innerHTML = details.html;
 
       const m = document.getElementById("strategyModal");
       if (!m) return;
@@ -561,67 +598,93 @@
         ? "text-[9px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0"
         : "text-[9px] font-bold px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0";
 
-      const stBadge = document.getElementById("radarStatusBadge");
-      const miniStBadge = document.getElementById("miniRadarStatus");
-      if (stBadge) { stBadge.textContent = statusBadgeText; stBadge.className = statusBadgeCls; }
-      if (miniStBadge) { miniStBadge.textContent = statusBadgeText; miniStBadge.className = statusBadgeCls; }
+      // Update Top Header Signal Badges (Show RUNNING if trade is active)
+      const hasBtcPos = positions.some(p => (p.symbol || "BTCUSDT").toUpperCase() === "BTCUSDT" && !(p.engine || "").toUpperCase().includes("15M"));
+      const hasGoldPos = positions.some(p => (p.symbol || "").toUpperCase() === "PAXGUSDT" || (p.engine || "").toUpperCase().includes("GOLD"));
+      const hasIntraPos = positions.some(p => (p.engine || "").toUpperCase().includes("15M") || (p.symbol || "").toUpperCase() === "BTCUSDT_15M");
+
+      const btcBadge = document.getElementById("signalBadge");
+      if (btcBadge) {
+        if (hasBtcPos) {
+          btcBadge.textContent = "BTC: RUNNING";
+          btcBadge.className = "px-2 py-1 rounded-lg text-[10px] font-extrabold tracking-wide bg-emerald-500/25 text-emerald-300 border border-emerald-400/60 shadow-lg shadow-emerald-500/20";
+        } else {
+          const s = (latestBtcScanner && latestBtcScanner.signal) || "HOLD";
+          btcBadge.textContent = "BTC: " + s;
+          btcBadge.className = "px-2 py-1 rounded-lg text-[10px] font-extrabold tracking-wide " + (s === "BUY" ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/50" : s === "SELL" ? "bg-rose-500/20 text-rose-300 border border-rose-400/50" : "bg-amber-500/20 text-amber-300 border border-amber-400/40");
+        }
+      }
+
+      const goldBadge = document.getElementById("goldSignalBadge");
+      if (goldBadge) {
+        if (hasGoldPos) {
+          goldBadge.textContent = "GOLD: RUNNING";
+          goldBadge.className = "px-2 py-1 rounded-lg text-[10px] font-extrabold tracking-wide bg-emerald-500/25 text-emerald-300 border border-emerald-400/60 shadow-lg shadow-emerald-500/20";
+        } else {
+          const s = (latestGoldScanner && latestGoldScanner.signal) || "HOLD";
+          goldBadge.textContent = "GOLD: " + s;
+          goldBadge.className = "px-2 py-1 rounded-lg text-[10px] font-extrabold tracking-wide " + (s === "BUY" ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/50" : s === "SELL" ? "bg-rose-500/20 text-rose-300 border border-rose-400/50" : "bg-amber-500/20 text-amber-300 border border-amber-400/40");
+        }
+      }
+
+      const intraBadge = document.getElementById("intraSignalBadge");
+      if (intraBadge) {
+        if (hasIntraPos) {
+          intraBadge.textContent = "INTRA: RUNNING";
+          intraBadge.className = "px-2 py-1 rounded-lg text-[10px] font-extrabold tracking-wide bg-emerald-500/25 text-emerald-300 border border-emerald-400/60 shadow-lg shadow-emerald-500/20";
+        } else {
+          const s = (latestIntraScanner && latestIntraScanner.signal) || "HOLD";
+          intraBadge.textContent = "INTRA: " + s;
+          intraBadge.className = "px-2 py-1 rounded-lg text-[10px] font-extrabold tracking-wide " + (s === "BUY" ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/50" : s === "SELL" ? "bg-rose-500/20 text-rose-300 border border-rose-400/50" : "bg-amber-500/20 text-amber-300 border border-amber-400/40");
+        }
+      }
+
+      // Compute active tab radar & chart details
+      const scanner = activeTab === "GOLD" ? latestGoldScanner : (activeTab === "INTRA" ? latestIntraScanner : latestBtcScanner);
+      const statusBadgeEl = document.getElementById("radarStatusBadge");
+      const miniStatusEl = document.getElementById("miniRadarStatus");
+      if (statusBadgeEl) { statusBadgeEl.textContent = statusBadgeText; statusBadgeEl.className = statusBadgeCls; }
+      if (miniStatusEl) {
+        miniStatusEl.textContent = statusBadgeText;
+        miniStatusEl.className = inTrade
+          ? "text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+          : "text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30";
+      }
 
       let trendText = "Scanning...";
       let trendCls = "text-sky-300";
-      let sigText = inTrade ? `HOLD (IN ${activePos[0].side})` : "HOLD";
+      let sigText = inTrade ? "HOLD (IN TRADE)" : "HOLD";
       let sigCls = inTrade ? "text-emerald-300" : "text-amber-300";
+      let metricText = "--";
 
-      if (activeTab === "BTC") {
-        if (latestBtcScanner) {
-          const d = latestBtcScanner;
-          document.getElementById("emaLabelWrap").innerHTML = `EMA50/200: <strong id="emaValues" class="text-slate-200">${d.ema50} / ${d.ema200}</strong>`;
-          document.getElementById("atrVolValues").textContent = `${d.atr14} • ${d.vol_ratio || "--"}x`;
-          const isBull = Number(d.ema50) > Number(d.ema200);
-          trendText = isBull ? "BULLISH" : "BEARISH";
-          trendCls = isBull ? "text-emerald-400" : "text-rose-400";
-          document.getElementById("radarVol").textContent = d.vol_ratio ? `${d.vol_ratio}x` : "B9 Trail";
-          if (!inTrade) {
-            sigText = d.signal || "HOLD";
-            sigCls = d.signal === "BUY" ? "text-emerald-400" : d.signal === "SELL" ? "text-rose-400" : "text-amber-300";
-          }
-        } else {
-          document.getElementById("radarVol").textContent = "--";
+      if (scanner) {
+        const emaFast = activeTab === "BTC" ? Number(scanner.ema50 || 0) : Number(scanner.ema21 || 0);
+        const emaSlow = Number(scanner.ema200 || 0);
+        if (emaFast > 0 && emaSlow > 0) {
+          if (emaFast > emaSlow) { trendText = "BULLISH"; trendCls = "text-emerald-400"; }
+          else { trendText = "BEARISH"; trendCls = "text-rose-400"; }
         }
-      } else if (activeTab === "GOLD") {
-        if (latestGoldScanner) {
-          const d = latestGoldScanner;
-          document.getElementById("emaLabelWrap").innerHTML = `EMA21/50/200: <strong id="emaValues" class="text-amber-200">${d.ema21 || "--"} / ${d.ema50 || "--"} / ${d.ema200 || "--"}</strong>`;
-          document.getElementById("atrVolValues").textContent = `ATR ${d.atr14 || "--"}`;
-          const isBull = Number(d.close) > Number(d.ema200);
-          trendText = d.ema200 ? (isBull ? "BULLISH" : "BEARISH") : "Scanning...";
-          trendCls = d.ema200 ? (isBull ? "text-emerald-400" : "text-rose-400") : "text-amber-300";
-          document.getElementById("radarVol").textContent = (d.tp && d.sl) ? `$${d.tp} / $${d.sl}` : "Waiting Cross";
-          if (!inTrade) {
-            sigText = d.signal || "HOLD";
-            sigCls = d.signal === "BUY" ? "text-emerald-400" : d.signal === "SELL" ? "text-rose-400" : "text-amber-300";
-          }
-        } else {
-          trendText = "Scanning GOLD...";
-          document.getElementById("radarVol").textContent = "Waiting Data";
+        if (!inTrade) {
+          const rawSig = scanner.signal || "HOLD";
+          sigText = rawSig;
+          sigCls = rawSig === "BUY" ? "text-emerald-400" : rawSig === "SELL" ? "text-rose-400" : "text-amber-300";
         }
-      } else if (activeTab === "INTRA") {
-        if (latestIntraScanner) {
-          const d = latestIntraScanner;
-          document.getElementById("emaLabelWrap").innerHTML = `EMA9/21/200: <strong id="emaValues" class="text-emerald-200">${d.ema9} / ${d.ema21} / ${d.ema200}</strong>`;
-          document.getElementById("atrVolValues").textContent = `${d.atr14} • ${d.vol_ratio}x`;
-          const isBull = Number(d.close) > Number(d.ema200);
-          trendText = isBull ? "BULLISH" : "BEARISH";
-          trendCls = isBull ? "text-emerald-400" : "text-rose-400";
-          document.getElementById("radarVol").textContent = `${d.vol_ratio}x ${Number(d.vol_ratio) >= 1.3 ? "(STRONG)" : "(NORMAL)"}`;
-          if (!inTrade) {
-            sigText = d.signal || "HOLD";
-            sigCls = d.signal === "BUY" ? "text-emerald-400" : d.signal === "SELL" ? "text-rose-400" : "text-amber-300";
-          }
+        if (activeTab === "GOLD") {
+          const tpTxt = scanner.tp ? `$${Number(scanner.tp).toFixed(0)}` : "--";
+          const slTxt = scanner.sl ? `$${Number(scanner.sl).toFixed(0)}` : "--";
+          metricText = `${tpTxt} / ${slTxt}`;
         } else {
-          trendText = "Scanning 15M...";
-          document.getElementById("radarVol").textContent = "--";
+          const vr = scanner.vol_ratio !== undefined ? `${Number(scanner.vol_ratio).toFixed(2)}x` : "1.0x";
+          metricText = vr;
         }
+        const emaEl = document.getElementById("emaValues");
+        const atrVolEl = document.getElementById("atrVolValues");
+        if (emaEl) emaEl.textContent = `${emaFast ? emaFast.toFixed(0) : "--"} / ${emaSlow ? emaSlow.toFixed(0) : "--"}`;
+        if (atrVolEl) atrVolEl.textContent = `${scanner.atr14 ? Number(scanner.atr14).toFixed(1) : "--"} • ${metricText}`;
       }
+
+      const volEl = document.getElementById("radarVol");
+      if (volEl) volEl.textContent = metricText;
 
       document.getElementById("radarTrend").textContent = trendText;
       document.getElementById("radarTrend").className = "font-semibold " + trendCls;
@@ -780,15 +843,6 @@
         const d = await res.json();
         if (!d) return;
         latestBtcScanner = d;
-        const badge = document.getElementById("signalBadge");
-        badge.textContent = "BTC: " + (d.signal || "HOLD");
-        if (d.signal === "BUY") {
-          badge.className = "px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40";
-        } else if (d.signal === "SELL") {
-          badge.className = "px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-400/40";
-        } else {
-          badge.className = "px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-400/30";
-        }
         renderActiveTabDetails();
       } catch (e) {
         console.error("Firebase sync error:", e);
@@ -808,15 +862,6 @@
         currentGoldPrice = Number(d.close || 0);
         document.getElementById("goldPrice").textContent =
           "$" + currentGoldPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const gBadge = document.getElementById("goldSignalBadge");
-        gBadge.textContent = "GOLD: " + (d.signal || "HOLD");
-        if (d.signal === "BUY") {
-          gBadge.className = "px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40";
-        } else if (d.signal === "SELL") {
-          gBadge.className = "px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-400/40";
-        } else {
-          gBadge.className = "px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-400/30";
-        }
         renderActiveTabDetails();
       } catch (e) {
         console.error("Gold sync error:", e);
@@ -829,15 +874,6 @@
         const d = await res.json();
         if (!d) return;
         latestIntraScanner = d;
-        const iBadge = document.getElementById("intraSignalBadge");
-        iBadge.textContent = "INTRA: " + (d.signal || "HOLD");
-        if (d.signal === "BUY") {
-          iBadge.className = "px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40";
-        } else if (d.signal === "SELL") {
-          iBadge.className = "px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-400/40";
-        } else {
-          iBadge.className = "px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-400/30";
-        }
         renderActiveTabDetails();
       } catch (e) {
         console.error("Intra sync error:", e);
