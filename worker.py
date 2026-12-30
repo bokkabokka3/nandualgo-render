@@ -31,7 +31,7 @@ GOLD_INTERVAL = "1h"
 
 SCAN_INTERVAL_SEC = int(os.getenv("SCAN_INTERVAL_SEC", "60"))
 NEWS_INTERVAL_SEC = int(os.getenv("NEWS_INTERVAL_SEC", "1800"))
-ENABLE_NEWS_TRANSLATE = os.getenv("ENABLE_NEWS_TRANSLATE", "false").lower() in ("1", "true", "yes")
+ENABLE_NEWS_TRANSLATE = os.getenv("ENABLE_NEWS_TRANSLATE", "true").lower() in ("1", "true", "yes")
 
 MAX_SLOTS = 2
 BOT_BUDGET_USD = float(os.getenv("BOT_BUDGET_USD", "500.0"))
@@ -108,7 +108,11 @@ def place_coindcx_order(symbol, side, size_usd, entry_price, reduce_only=False):
     pair = "B-PAXG_USDT" if "PAXG" in symbol else "B-BTC_USDT"
     qty = round(max(0.001, size_usd / max(1.0, entry_price)), 3)
 
-    if not LIVE_TRADING:
+    # Read live mode toggle directly from dashboard button (Firebase), fallback to env
+    fb_live = firebase_get("config/live_trading")
+    is_live = bool(fb_live) if fb_live is not None else LIVE_TRADING
+
+    if not is_live:
         print(f"[COINDCX DRY] {side.upper()} {pair} qty={qty} (~${size_usd:.2f} @ ${entry_price:.2f}, reduce_only={reduce_only})", flush=True)
         return None
     if not COINDCX_API_KEY or not COINDCX_API_SECRET:
@@ -399,7 +403,7 @@ def analyze_btc_15m():
     tp = round(entry_px + 2.0 * atr_val, 2) if signal == "BUY" else round(entry_px - 2.0 * atr_val, 2) if signal == "SELL" else None
 
     payload = {
-        "symbol": BTC_SYMBOL,
+        "symbol": "BTCUSDT_15M",
         "interval": BTC_15M_INTERVAL,
         "engine": "BTC_15M_E200",
         "close": round(entry_px, 2),
@@ -520,6 +524,8 @@ def update_paper_bot(btc, gold, btc_15m=None):
     positions = remaining
 
     if now < paused_until:
+        fb_live = firebase_get("config/live_trading")
+        is_live = bool(fb_live) if fb_live is not None else LIVE_TRADING
         firebase_put("paper_trade/state", {
             "budget_usd": BOT_BUDGET_USD,
             "leverage": LEVERAGE,
@@ -527,8 +533,8 @@ def update_paper_bot(btc, gold, btc_15m=None):
             "positions": positions,
             "consecutive_losses": streak_losses,
             "paused_until": paused_until,
-            "dry_run": DRY_RUN,
-            "live_trading": LIVE_TRADING,
+            "dry_run": not is_live,
+            "live_trading": is_live,
             "broker": "CoinDCX",
             "last_action": f"Paused ({streak_losses} losses)",
             "updated_at": now,
@@ -555,7 +561,7 @@ def update_paper_bot(btc, gold, btc_15m=None):
                 entry = float(p["entry"])
                 raw_pct = ((pcur - entry) / entry if p["side"] == "BUY" else (entry - pcur) / entry) - 2 * FEE_RATE
                 pnl_pct = raw_pct * 100.0
-                max_hold = MAX_HOLD_BARS_BTC if psym == BTC_SYMBOL else MAX_HOLD_BARS_GOLD
+                max_hold = MAX_HOLD_BARS_BTC if psym == BTC_SYMBOL else (96 if psym == "BTCUSDT_15M" else MAX_HOLD_BARS_GOLD)
                 bars = int(p.get("bars_held", 0))
 
                 if bars >= max_hold:
@@ -610,8 +616,8 @@ def update_paper_bot(btc, gold, btc_15m=None):
                 "opened_at": now,
             })
             place_coindcx_order(sym, sig, first_notional, entry, reduce_only=False)
-            last_action = f"AVG #1 {sym} {sig} {LEVERAGE:.0f}x Margin ${first_margin:.0f} (Size ${first_notional:.0f}) @ ${entry:.2f}"
-
+    fb_live = firebase_get("config/live_trading")
+    is_live = bool(fb_live) if fb_live is not None else LIVE_TRADING
     firebase_put("paper_trade/state", {
         "budget_usd": BOT_BUDGET_USD,
         "leverage": LEVERAGE,
@@ -619,8 +625,8 @@ def update_paper_bot(btc, gold, btc_15m=None):
         "positions": positions,
         "consecutive_losses": streak_losses,
         "paused_until": paused_until,
-        "dry_run": DRY_RUN,
-        "live_trading": LIVE_TRADING,
+        "dry_run": not is_live,
+        "live_trading": is_live,
         "broker": "CoinDCX",
         "last_action": last_action,
         "updated_at": now,
