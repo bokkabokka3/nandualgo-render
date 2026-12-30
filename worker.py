@@ -30,6 +30,7 @@ SLOT_BUDGET_USD = BOT_BUDGET_USD / MAX_SLOTS
 LEVERAGE = float(os.getenv("LEVERAGE", "10.0"))
 DCA_TRANCHES = int(os.getenv("DCA_TRANCHES", "2"))
 DCA_STEP_ATR = float(os.getenv("DCA_STEP_ATR", "1.0"))
+PYRAMID_STEP_ATR = float(os.getenv("PYRAMID_STEP_ATR", "1.5"))
 FEE_RATE = float(os.getenv("FEE_RATE", "0.0006"))
 DRY_RUN = os.getenv("DRY_RUN", "true").lower() in ("1", "true", "yes")
 
@@ -392,11 +393,16 @@ def update_paper_bot(btc, gold, btc_15m=None):
         max_tranches = int(p.get("max_tranches", DCA_TRANCHES))
         last_avg_px = float(p.get("last_avg_px", p["entry"]))
         step_dist = DCA_STEP_ATR * atr_val if atr_val > 0 else p["entry"] * 0.015
+        pyr_dist = PYRAMID_STEP_ATR * atr_val if atr_val > 0 else p["entry"] * 0.025
         should_avg = (
             (side == "BUY" and cur <= last_avg_px - step_dist)
             or (side == "SELL" and cur >= last_avg_px + step_dist)
         )
-        if tranches < max_tranches and should_avg and cur > 0:
+        should_pyramid = (
+            (side == "BUY" and cur >= last_avg_px + pyr_dist)
+            or (side == "SELL" and cur <= last_avg_px - pyr_dist)
+        )
+        if tranches < max_tranches and (should_avg or should_pyramid) and cur > 0:
             add_margin = min(SLOT_BUDGET_USD / max_tranches, max(0.0, balance / (MAX_SLOTS * max_tranches)))
             add_notional = add_margin * lev
             if add_notional > 0:
@@ -411,23 +417,18 @@ def update_paper_bot(btc, gold, btc_15m=None):
                 p["tranches"] = tranches + 1
                 p["last_avg_px"] = cur
                 eng_data = engines_map.get(sym, {})
-                if eng_data.get("sl") is not None:
-                    p["sl"] = eng_data["sl"]
-                if eng_data.get("tp") is not None:
-                    p["tp"] = eng_data["tp"]
-                last_action = f"AVG #{p['tranches']} {sym} {side} {lev:.0f}x @ ${avg_entry:.2f}"
-
-        trail_mult = float(p.get("trail_mult", 0.0))
-        if sym == BTC_SYMBOL and trail_mult > 0 and atr_val > 0:
-            if side == "BUY":
-                p["best_price"] = max(float(p.get("best_price", p["entry"])), cur)
-                p["sl"] = max(float(p.get("sl") or 0.0), p["best_price"] - trail_mult * atr_val)
-            else:
-                p["best_price"] = min(float(p.get("best_price", p["entry"])), cur)
-                p["sl"] = min(float(p.get("sl") or float("inf")), p["best_price"] + trail_mult * atr_val)
-
-        sl, tp = p.get("sl"), p.get("tp")
-        hit_sl = (side == "BUY" and sl and cur <= sl) or (side == "SELL" and sl and cur >= sl)
+                if should_pyramid:
+                    # Move SL to Breakeven on pyramid add so original profit is protected
+                    p["sl"] = round(avg_entry, 4)
+                    if eng_data.get("tp") is not None:
+                        p["tp"] = eng_data["tp"]
+                    last_action = f"PYRAMID #{p['tranches']} {sym} {side} {lev:.0f}x @ ${avg_entry:.2f} (SL->BE)"
+                else:
+                    if eng_data.get("sl") is not None:
+                        p["sl"] = eng_data["sl"]
+                    if eng_data.get("tp") is not None:
+                        p["tp"] = eng_data["tp"]
+                    last_action = f"AVG #{p['tranches']} {sym} {side} {lev:.0f}x @ ${avg_entry:.2f}"
         hit_tp = (side == "BUY" and tp and cur >= tp) or (side == "SELL" and tp and cur <= tp)
         if hit_sl or hit_tp:
             exit_px = float(sl if hit_sl else tp)
@@ -653,6 +654,20 @@ class DashboardHandler(BaseHTTPRequestHandler):
         try:
             base_dir = os.path.dirname(os.path.abspath(__file__))
             req_path = self.path.split("?", 1)[0]
+
+            if req_path == "/manifest.json":
+                manifest_path = os.path.join(base_dir, "manifest.json")
+                if os.path.exists(manifest_path):
+                    with open(manifest_path, "rb") as f:
+                        content = f.read()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/manifest+json; charset=utf-8")
+                    self.end_headers()
+                    self.wfile.write(content)
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+                return
 
             if req_path == "/avatar.jpg":
                 for fname, ctype in [("avatar.jpg", "image/jpeg"), ("avatar.jpeg", "image/jpeg"), ("avatar.png", "image/png")]:
