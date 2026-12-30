@@ -97,6 +97,43 @@ def firebase_put(path, data):
         print(f"[FB PUT ERROR] {path}: {e}", flush=True)
         return None
 
+def firebase_post(path, data):
+    """Appends a new record to Firebase (used for permanent trade history logs)."""
+    try:
+        body = json.dumps(data).encode("utf-8")
+        req = urllib.request.Request(
+            f"{FIREBASE_BASE}/{path}.json",
+            data=body,
+            method="POST",
+            headers={"Content-Type": "application/json", "User-Agent": "NanduAlgoRender/4.0"}
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return resp.status
+    except Exception as e:
+        print(f"[FB POST ERROR] {path}: {e}", flush=True)
+        return None
+
+def log_trade_history(pos, exit_px, pnl, reason, is_live=False):
+    """Saves every closed trade to Firebase for PnL Calendar & Yearly Stats."""
+    now = int(time.time())
+    date_str = time.strftime("%Y-%m-%d", time.gmtime(now + 19800))  # IST date
+    record = {
+        "symbol": pos.get("symbol", BTC_SYMBOL),
+        "engine": pos.get("engine", ""),
+        "side": pos.get("side", "BUY"),
+        "entry": round(float(pos.get("entry", 0.0)), 2),
+        "exit": round(float(exit_px), 2),
+        "pnl": round(float(pnl), 2),
+        "reason": reason,
+        "date": date_str,
+        "year": date_str[:4],
+        "month": date_str[:7],
+        "mode": "LIVE" if is_live else "PRACTICE",
+        "closed_at": now,
+    }
+    path = "live_trade/history" if is_live else "paper_trade/history"
+    firebase_post(path, record)
+
 def _coindcx_sign(json_body_str):
     return hmac.new(
         COINDCX_API_SECRET.encode("utf-8"),
@@ -510,8 +547,11 @@ def update_paper_bot(btc, gold, btc_15m=None):
             pnl = _calc_pnl_net(p, exit_px)
             balance += pnl
             close_side = "SELL" if side == "BUY" else "BUY"
+            fb_live = firebase_get("config/live_trading")
+            is_live_now = bool(fb_live) if fb_live is not None else LIVE_TRADING
             place_coindcx_order(sym, close_side, float(p.get("notional_usd", 0.0)), exit_px, reduce_only=True)
             reason = "TP Hit" if hit_tp else "Trail/SL Hit"
+            log_trade_history(p, exit_px, pnl, reason, is_live=is_live_now)
             if pnl < 0:
                 streak_losses += 1
                 if streak_losses >= MAX_CONSECUTIVE_LOSSES:
@@ -579,7 +619,10 @@ def update_paper_bot(btc, gold, btc_15m=None):
                 realized = _calc_pnl_net(old_p, old_px)
                 balance += realized
                 close_side = "SELL" if old_p["side"] == "BUY" else "BUY"
+                fb_live = firebase_get("config/live_trading")
+                is_live_now = bool(fb_live) if fb_live is not None else LIVE_TRADING
                 place_coindcx_order(old_p["symbol"], close_side, float(old_p.get("notional_usd", 0.0)), old_px, reduce_only=True)
+                log_trade_history(old_p, old_px, realized, swap_reason, is_live=is_live_now)
                 if realized < 0:
                     streak_losses += 1
                     if streak_losses >= MAX_CONSECUTIVE_LOSSES:
