@@ -1,15 +1,11 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>4K Shield — BTC 4H SHIELD • TERMINAL</title>
-  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter & JetBrains Mono -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <!-- Official TradingView Widget Library -->
   <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
   <script>
     tailwind.config = {
@@ -24,74 +20,31 @@
     }
   </script>
   <style>
-    /* STRICT 100% MOBILE VIEWPORT LOCK */
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
-      height: 100dvh;
-      width: 100%;
-      max-width: 480px;
-      margin: 0 auto;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      background-color: #0B0E11;
-      color: #EAECEF;
-      font-family: 'Inter', system-ui, sans-serif;
+      height: 100dvh; width: 100%; max-width: 480px; margin: 0 auto;
+      overflow: hidden; display: flex; flex-direction: column;
+      background-color: #0B0E11; color: #EAECEF; font-family: 'Inter', system-ui, sans-serif;
     }
-
-    /* Subtle scrollbar ONLY for internal Results table */
     .res-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
     .res-scroll::-webkit-scrollbar-track { background: #0B0E11; }
     .res-scroll::-webkit-scrollbar-thumb { background: #2B3139; border-radius: 9999px; }
-
-    /* Pulsing LIVE Indicators */
-    @keyframes pulseLive {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.9); }
-    }
+    @keyframes pulseLive { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.9); } }
     .pulse-live { animation: pulseLive 1.8s infinite; }
-
-    @keyframes pulseGold {
-      0%, 100% { box-shadow: 0 0 12px rgba(240, 185, 11, 0.45); }
-      50% { box-shadow: 0 0 4px rgba(240, 185, 11, 0.2); }
-    }
+    @keyframes pulseGold { 0%, 100% { box-shadow: 0 0 12px rgba(240, 185, 11, 0.45); } 50% { box-shadow: 0 0 4px rgba(240, 185, 11, 0.2); } }
     .pulse-gold { animation: pulseGold 1.8s infinite; }
-
-    /* Animated Radar Sweep Bar */
-    @keyframes radarSweep {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(260%); }
-    }
-    .radar-fill {
-      animation: radarSweep 1.7s linear infinite;
-    }
-
-    /* Seamless Side-to-Side Horizontal Crypto News Marquee */
-    @keyframes newsMarquee {
-      0% { transform: translateX(0%); }
-      100% { transform: translateX(-50%); }
-    }
-    .news-track {
-      display: flex;
-      width: max-content;
-      animation: newsMarquee 26s linear infinite;
-    }
-    .news-marquee:hover .news-track,
-    .news-marquee:active .news-track {
-      animation-play-state: paused;
-    }
+    @keyframes radarSweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+    .radar-fill { animation: radarSweep 1.7s linear infinite; }
+    @keyframes newsMarquee { 0% { transform: translateX(0%); } 100% { transform: translateX(-50%); } }
+    .news-track { display: flex; width: max-content; animation: newsMarquee 26s linear infinite; }
+    .news-marquee:hover .news-track, .news-marquee:active .news-track { animation-play-state: paused; }
   </style>
 </head>
 <body>
 
-  <!-- FIXED COMPACT HEADER (NO Copy Code button anywhere) -->
   <header class="shrink-0 flex items-center justify-between bg-[#12161B] border-b border-[#2B3139] px-3 py-2">
     <div class="flex items-center gap-2 min-w-0">
       <div class="w-8 h-8 rounded-lg bg-[#F0B90B] text-[#0B0E11] flex items-center justify-center shadow-md shrink-0">
-        <!-- Gold Shield Icon -->
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v5c0 4.97-3.05 9.18-7 10.5C8.05 20.18 5 15.97 5 11V6l7-3z"/>
           <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>
@@ -108,103 +61,85 @@
     </span>
   </header>
 
-  <!-- MAIN VIEWPORT-LOCKED CONTAINER -->
   <main class="flex-1 min-h-0 overflow-hidden flex flex-col p-[8px_10px] gap-[7px]">
 
-    <!-- ========================================== -->
-    <!-- 1. TRADE TAB (ZERO SCROLL, ALL PARAMETERS) -->
-    <!-- ========================================== -->
+    <!-- 1. TRADE TAB -->
     <section id="tab-trade" class="flex-1 min-h-0 overflow-hidden flex flex-col gap-[7px]">
-
-      <!-- Compact Ticker Strip -->
       <div class="shrink-0 flex items-center justify-between bg-[#12161B] border border-[#2B3139] rounded-xl px-3 py-1.5">
         <div class="flex items-center gap-1.5">
           <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0ECB81]/15 border border-[#0ECB81]/40 text-[#0ECB81] text-[9px] font-extrabold">
             <span class="w-1.5 h-1.5 rounded-full bg-[#0ECB81] pulse-live"></span>
             BTCUSDT 4H ACTIVE
           </span>
-          <span class="text-[9px] font-bold text-[#848E9C]">• PRACTICE</span>
+          <span id="modeBadge" class="text-[9px] font-bold text-[#848E9C]">• PRACTICE</span>
         </div>
-        <span class="text-[13px] font-extrabold font-mono text-white">$50,835.78</span>
+        <span id="livePrice" class="text-[13px] font-extrabold font-mono text-white">$50,835.78</span>
       </div>
 
-      <!-- Virtual Equity Card (Fresh $500.00 Start) -->
       <div class="shrink-0 bg-[#161A1E] border border-[#2B3139] rounded-xl p-2.5">
         <div class="flex items-center justify-between">
           <span class="text-[9px] font-bold tracking-wider text-[#848E9C] uppercase">Virtual Equity (Practice)</span>
           <span class="px-2 py-0.5 rounded-md bg-[#F0B90B]/15 border border-[#F0B90B]/40 text-[#F0B90B] text-[9px] font-extrabold">$500 • 3.0x</span>
         </div>
         <div class="flex items-baseline justify-between mt-1">
-          <div class="text-[26px] font-extrabold text-white font-mono leading-none">$500.00</div>
-          <div class="text-[12px] font-extrabold text-[#0ECB81] font-mono">+$0.00</div>
+          <div id="equityVal" class="text-[26px] font-extrabold text-white font-mono leading-none">$500.00</div>
+          <div id="livePnlVal" class="text-[12px] font-extrabold text-[#0ECB81] font-mono">+$0.00</div>
         </div>
-        <div class="text-[10px] text-[#848E9C] mt-1">
-          Base <strong class="text-white">$500.00</strong> • Live PnL <strong class="text-[#0ECB81]">+$0.00</strong> (Fresh Start)
+        <div id="syncStatus" class="text-[10px] text-[#848E9C] mt-1">
+          Base <strong class="text-white">$500.00</strong> • Syncing Firebase...
         </div>
 
-        <!-- Two Side-by-Side Slot Cards -->
         <div class="grid grid-cols-2 gap-1.5 mt-2">
           <div class="bg-[#0B0E11] border border-[#2B3139] rounded-lg p-2">
             <div class="flex items-center justify-between text-[10px] font-extrabold">
               <span class="text-white">SLOT 1</span>
-              <span class="text-[#F0B90B] text-[9px]">HOLD / WAIT</span>
+              <span id="slot1Status" class="text-[#F0B90B] text-[9px]">HOLD / WAIT</span>
             </div>
             <div class="text-[10px] text-[#EAECEF] font-mono mt-0.5">$250.00 Allocated</div>
-            <div class="text-[9px] text-[#848E9C]">PnL $0.00</div>
+            <div id="slot1Pnl" class="text-[9px] text-[#848E9C]">PnL $0.00</div>
           </div>
           <div class="bg-[#0B0E11] border border-[#2B3139] rounded-lg p-2">
             <div class="flex items-center justify-between text-[10px] font-extrabold">
               <span class="text-white">SLOT 2</span>
-              <span class="text-[#F0B90B] text-[9px]">HOLD / WAIT</span>
+              <span id="slot2Status" class="text-[#F0B90B] text-[9px]">HOLD / WAIT</span>
             </div>
             <div class="text-[10px] text-[#EAECEF] font-mono mt-0.5">$250.00 Allocated</div>
-            <div class="text-[9px] text-[#848E9C]">PnL $0.00</div>
+            <div id="slot2Pnl" class="text-[9px] text-[#848E9C]">PnL $0.00</div>
           </div>
         </div>
 
-        <!-- Formula Bar -->
         <div class="mt-2 text-center text-[10px] font-bold text-[#F0B90B] bg-[#F0B90B]/10 border border-[#F0B90B]/25 rounded-lg py-1">
-          $500 = 2 × $250 Slots
+          $500 = 2 × $250 Slots • SL 2.0% Max • Lock 0.4→0.4% • Cap 4.0%
         </div>
       </div>
 
-      <!-- Live Scanner Radar Card -->
       <div class="shrink-0 bg-[#161A1E] border border-[#2B3139] rounded-xl p-2.5">
         <div class="flex items-center justify-between">
           <div>
             <h2 class="text-[12px] font-bold text-white leading-tight">Live Scanner Radar</h2>
-            <p class="text-[9px] text-[#848E9C]">20-Bar Breakout • EMA 50/200 Shield</p>
+            <p class="text-[9px] text-[#848E9C]">20-Bar Breakout • EMA 50/200 Only</p>
           </div>
-          <span class="px-2 py-0.5 rounded-md bg-[#F6465D]/15 border border-[#F6465D]/40 text-[#F6465D] text-[9px] font-extrabold">
+          <span id="trendBadge" class="px-2 py-0.5 rounded-md bg-[#F6465D]/15 border border-[#F6465D]/40 text-[#F6465D] text-[9px] font-extrabold">
             TREND: BEARISH
           </span>
         </div>
 
-        <!-- 3-Column Mini Stats -->
         <div class="grid grid-cols-3 gap-1.5 mt-2">
           <div class="bg-[#0B0E11] border border-[#2B3139] rounded-lg p-1.5 text-center">
             <div class="text-[9px] text-[#848E9C] font-medium">EMA 50</div>
-            <div class="text-[11px] font-bold text-white font-mono">$48,396.16</div>
+            <div id="ema50Val" class="text-[11px] font-bold text-white font-mono">$48,396.16</div>
           </div>
           <div class="bg-[#0B0E11] border border-[#2B3139] rounded-lg p-1.5 text-center">
             <div class="text-[9px] text-[#848E9C] font-medium">EMA 200</div>
-            <div class="text-[11px] font-bold text-white font-mono">$51,115.27</div>
+            <div id="ema200Val" class="text-[11px] font-bold text-white font-mono">$51,115.27</div>
           </div>
           <div class="bg-[#0B0E11] border border-[#2B3139] rounded-lg p-1.5 text-center">
             <div class="text-[9px] text-[#848E9C] font-medium">ATR 14</div>
-            <div class="text-[11px] font-bold text-[#F0B90B] font-mono">$824.43</div>
+            <div id="atr14Val" class="text-[11px] font-bold text-[#F0B90B] font-mono">$824.43</div>
           </div>
-        </div>
-
-        <!-- Compact Filter Bar -->
-        <div class="mt-1.5 bg-[#0B0E11] border border-[#2B3139] rounded-lg py-1.5 px-2 text-center text-[9.5px] font-semibold">
-          Body <span class="text-[#0ECB81]">82%</span> ≥ 60% •
-          Vol <span class="text-[#F6465D]">1.4x</span> ≥ 1.5x •
-          ADX <span class="text-[#F6465D]">17.39</span> ≥ 22
         </div>
       </div>
 
-      <!-- Horizontal Marquee: LIVE CRYPTO NEWS -->
       <div class="mt-auto shrink-0 bg-[#12161B] border border-[#2B3139] rounded-xl p-2 overflow-hidden">
         <div class="flex items-center justify-between mb-1">
           <div class="flex items-center gap-1.5">
@@ -215,7 +150,6 @@
         </div>
         <div class="news-marquee relative overflow-hidden bg-[#0B0E11] border border-[#2B3139] rounded-lg py-1.5 px-2">
           <div class="news-track flex items-center gap-5 whitespace-nowrap">
-            <!-- Set 1 -->
             <div class="inline-flex items-center gap-1.5 text-[10px] text-[#EAECEF]">
               <span class="px-1.5 py-0.5 rounded bg-[#0ECB81]/15 border border-[#0ECB81]/40 text-[#0ECB81] text-[8px] font-extrabold">BULLISH</span>
               <span>Spot BTC ETF inflows climb for 4th straight session</span>
@@ -228,7 +162,6 @@
               <span class="px-1.5 py-0.5 rounded bg-[#F0B90B]/15 border border-[#F0B90B]/40 text-[#F0B90B] text-[8px] font-extrabold">NEUTRAL</span>
               <span>BTC 4H volatility tightens ahead of US macro data</span>
             </div>
-            <!-- Set 2 (Seamless Loop) -->
             <div class="inline-flex items-center gap-1.5 text-[10px] text-[#EAECEF]">
               <span class="px-1.5 py-0.5 rounded bg-[#0ECB81]/15 border border-[#0ECB81]/40 text-[#0ECB81] text-[8px] font-extrabold">BULLISH</span>
               <span>Spot BTC ETF inflows climb for 4th straight session</span>
@@ -246,115 +179,73 @@
       </div>
     </section>
 
-    <!-- ========================================== -->
-    <!-- 2. CHART TAB (Live TradingView Map / tv.js)-->
-    <!-- ========================================== -->
+    <!-- 2. CHART TAB -->
     <section id="tab-chart" class="hidden flex-1 min-h-0 flex flex-col gap-[6px] overflow-hidden">
-      <!-- TradingView Chart Container -->
       <div class="flex-1 min-h-0 w-full bg-[#0B0E11] border border-[#2B3139] rounded-xl overflow-hidden relative">
         <div id="tv_chart_container" class="w-full h-full"></div>
       </div>
-
-      <!-- Compact Fullscreen Button -->
       <a href="https://www.tradingview.com/chart/?symbol=BINANCE:BTCUSDT&interval=240" target="_blank" rel="noopener"
          class="shrink-0 w-full py-2.5 px-3 rounded-xl bg-[#F0B90B] hover:bg-[#e5b009] text-[#0B0E11] text-[12px] font-extrabold text-center shadow-lg shadow-[#F0B90B]/20 active:scale-[0.98] transition">
         Open Fullscreen in TradingView ↗
       </a>
     </section>
 
-    <!-- ========================================== -->
-    <!-- 3. LIVE TAB (PRACTICE vs CoinDCX LIVE)     -->
-    <!-- ========================================== -->
+    <!-- 3. LIVE TAB -->
     <section id="tab-live" class="hidden flex-1 min-h-0 overflow-hidden flex flex-col gap-[7px]">
-      <!-- Mode Toggle Buttons -->
       <div class="shrink-0 grid grid-cols-2 gap-1.5 bg-[#161A1E] border border-[#2B3139] rounded-xl p-1.5">
-        <button id="liveBtnPractice" onclick="setLiveMode('PRACTICE')" class="py-2 rounded-lg text-[11px] font-extrabold bg-[#F0B90B] text-[#0B0E11] transition">
-          ● PRACTICE
-        </button>
-        <button id="liveBtnCoindcx" onclick="setLiveMode('COINDCX')" class="py-2 rounded-lg text-[11px] font-bold bg-[#0B0E11] border border-[#2B3139] text-[#848E9C] transition">
-          ● CoinDCX LIVE
-        </button>
+        <button id="liveBtnPractice" onclick="setLiveMode('PRACTICE')" class="py-2 rounded-lg text-[11px] font-extrabold bg-[#F0B90B] text-[#0B0E11] transition">● PRACTICE</button>
+        <button id="liveBtnCoindcx" onclick="setLiveMode('COINDCX')" class="py-2 rounded-lg text-[11px] font-bold bg-[#0B0E11] border border-[#2B3139] text-[#848E9C] transition">● CoinDCX LIVE</button>
       </div>
 
-      <!-- PRACTICE View -->
       <div id="livePracticeView" class="flex-1 min-h-0 bg-[#161A1E] border border-[#2B3139] rounded-xl p-3 flex flex-col gap-2.5">
         <div class="flex items-center justify-between">
           <div>
             <div class="text-[11px] font-extrabold text-white tracking-wide">RADAR SCANNING • BTCUSDT 4H</div>
             <div class="text-[9px] text-[#848E9C]">Locked 4K Shield Auto-Engine</div>
           </div>
-          <button onclick="openRulesModal()" class="px-2.5 py-1.5 rounded-lg bg-[#2B3139] hover:bg-[#3A424D] border border-[#3F4754] text-[#F0B90B] text-[10px] font-extrabold active:scale-95 transition">
-            View Rules
-          </button>
+          <button onclick="openRulesModal()" class="px-2.5 py-1.5 rounded-lg bg-[#2B3139] hover:bg-[#3A424D] border border-[#3F4754] text-[#F0B90B] text-[10px] font-extrabold active:scale-95 transition">View Rules</button>
         </div>
 
-        <!-- Animated Scanning Bar -->
         <div class="w-full h-1.5 bg-[#0B0E11] border border-[#2B3139] rounded-full overflow-hidden">
           <div class="h-full w-2/5 bg-gradient-to-r from-transparent via-[#F0B90B] to-transparent radar-fill"></div>
         </div>
 
-        <!-- SLOT 1 SCANNING -->
         <div class="bg-[#0B0E11] border border-[#2B3139] rounded-xl p-3">
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-extrabold text-white">SLOT 1 SCANNING ($250.00)</span>
-            <span class="px-2 py-0.5 rounded bg-[#F6465D]/15 border border-[#F6465D]/40 text-[#F6465D] text-[9px] font-extrabold">
-              BEARISH • SELL HOLD
-            </span>
+            <span id="liveSlot1Badge" class="px-2 py-0.5 rounded bg-[#F6465D]/15 border border-[#F6465D]/40 text-[#F6465D] text-[9px] font-extrabold">BEARISH • SELL HOLD</span>
           </div>
           <div class="text-[10px] text-[#848E9C] mt-1.5 font-mono">ENGINE SCANNING • WAITING FOR TRADE</div>
         </div>
 
-        <!-- SLOT 2 SCANNING -->
         <div class="bg-[#0B0E11] border border-[#2B3139] rounded-xl p-3">
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-extrabold text-white">SLOT 2 SCANNING ($250.00)</span>
-            <span class="px-2 py-0.5 rounded bg-[#F0B90B]/15 border border-[#F0B90B]/40 text-[#F0B90B] text-[9px] font-extrabold">
-              WAIT
-            </span>
+            <span class="px-2 py-0.5 rounded bg-[#F0B90B]/15 border border-[#F0B90B]/40 text-[#F0B90B] text-[9px] font-extrabold">WAIT</span>
           </div>
           <div class="text-[10px] text-[#848E9C] mt-1.5 font-mono">WAITING FOR ENGINE SCANNING</div>
         </div>
 
-        <!-- Compact Locked Summary -->
         <div class="mt-auto bg-[#0B0E11] border border-[#2B3139] rounded-lg p-2 text-center text-[9.5px] text-[#EAECEF]">
-          $500 = 2 × $250 Slots • 3.0x Lev • SL min(1.0×ATR, 2.0%) • Trail 1.0% → 0.4% • Cap 4.0%
+          $500 = 2 × $250 • 3.0x • SL 2.0% Max • Lock 0.4→0.4% • Cap 4.0%
         </div>
       </div>
 
-      <!-- CoinDCX LIVE Safety-Locked View -->
       <div id="liveCoindcxView" class="hidden flex-1 min-h-0 bg-[#161A1E] border border-[#2B3139] rounded-xl p-5 flex flex-col items-center justify-center text-center">
-        <div class="w-12 h-12 rounded-2xl bg-[#F6465D]/15 border border-[#F6465D]/40 text-[#F6465D] flex items-center justify-center mb-3">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
-          </svg>
-        </div>
-        <span class="px-2.5 py-1 rounded-full bg-[#F6465D]/15 border border-[#F6465D]/40 text-[#F6465D] text-[10px] font-extrabold uppercase">
-          SAFETY LOCKED
-        </span>
+        <span class="px-2.5 py-1 rounded-full bg-[#F6465D]/15 border border-[#F6465D]/40 text-[#F6465D] text-[10px] font-extrabold uppercase">SAFETY LOCKED</span>
         <h3 class="text-[15px] font-extrabold text-white font-mono mt-2">LIVE_TRADING = false</h3>
-        <p class="text-[11px] text-[#848E9C] mt-1.5 max-w-[260px]">
-          Real CoinDCX order execution is locked for safety. Keep running forward-test in PRACTICE mode.
-        </p>
+        <p class="text-[11px] text-[#848E9C] mt-1.5 max-w-[260px]">Real CoinDCX order execution is locked for safety. Keep running forward-test in PRACTICE mode.</p>
       </div>
     </section>
 
-    <!-- ========================================== -->
-    <!-- 4. RESULTS TAB (Internal Scroll Table)     -->
-    <!-- ========================================== -->
+    <!-- 4. RESULTS TAB -->
     <section id="tab-results" class="hidden flex-1 min-h-0 overflow-hidden flex flex-col gap-[7px]">
-      <!-- Sub-Tab Toggle Buttons -->
       <div class="shrink-0 grid grid-cols-2 gap-1.5 bg-[#161A1E] border border-[#2B3139] rounded-xl p-1.5">
-        <button id="resBtnBt" onclick="setResultsMode('BACKTEST')" class="py-2 rounded-lg text-[11px] font-extrabold bg-[#F0B90B] text-[#0B0E11] transition">
-          Backtest Results
-        </button>
-        <button id="resBtnLive" onclick="setResultsMode('LIVE')" class="py-2 rounded-lg text-[11px] font-bold bg-[#0B0E11] border border-[#2B3139] text-[#848E9C] transition">
-          Live / Practice
-        </button>
+        <button id="resBtnBt" onclick="setResultsMode('BACKTEST')" class="py-2 rounded-lg text-[11px] font-extrabold bg-[#F0B90B] text-[#0B0E11] transition">Backtest Results</button>
+        <button id="resBtnLive" onclick="setResultsMode('LIVE')" class="py-2 rounded-lg text-[11px] font-bold bg-[#0B0E11] border border-[#2B3139] text-[#848E9C] transition">Live / Practice</button>
       </div>
 
-      <!-- Backtest Results View -->
       <div id="resultsBacktestView" class="flex-1 min-h-0 flex flex-col gap-[7px] overflow-hidden">
-        <!-- Compact KPI Header -->
         <div class="shrink-0 bg-[#161A1E] border border-[#2B3139] rounded-xl p-2.5">
           <div class="flex items-baseline justify-between">
             <span class="text-[22px] font-extrabold text-[#0ECB81] font-mono leading-none">+$144.05</span>
@@ -376,7 +267,6 @@
           </div>
         </div>
 
-        <!-- INTERNALLY SCROLLABLE TABLE ONLY -->
         <div class="res-scroll flex-1 min-h-0 overflow-y-auto overflow-x-auto bg-[#0B0E11] border border-[#2B3139] rounded-xl">
           <table class="w-full border-collapse text-left text-[10px] min-w-[330px]">
             <thead class="sticky top-0 bg-[#12161B] border-b border-[#2B3139] text-[#848E9C] text-[9px] uppercase">
@@ -393,13 +283,7 @@
         </div>
       </div>
 
-      <!-- Live / Practice Empty State -->
       <div id="resultsLiveView" class="hidden flex-1 min-h-0 bg-[#161A1E] border border-dashed border-[#2B3139] rounded-xl p-5 flex flex-col items-center justify-center text-center">
-        <div class="w-11 h-11 rounded-2xl bg-[#0B0E11] border border-[#2B3139] text-[#F0B90B] flex items-center justify-center mb-3">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-          </svg>
-        </div>
         <h3 class="text-[13px] font-extrabold text-[#F0B90B]">Practice / Live results not available yet</h3>
         <p class="text-[11px] text-[#848E9C] mt-1">$500.00 fresh balance • 0 closed trades.</p>
       </div>
@@ -407,38 +291,27 @@
 
   </main>
 
-  <!-- FIXED 4-ITEM BOTTOM NAVIGATION BAR -->
   <nav class="shrink-0 grid grid-cols-4 items-center bg-[#12161B] border-t border-[#2B3139] py-1.5 px-1">
     <button id="nav-trade" onclick="switchTab('trade')" class="flex flex-col items-center gap-0.5 text-[#F0B90B] py-1 transition">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a2 2 0 002-2V7a2 2 0 00-2-2H6a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-      </svg>
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a2 2 0 002-2V7a2 2 0 00-2-2H6a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
       <span class="text-[10px] font-bold">Trade</span>
     </button>
-
     <button id="nav-chart" onclick="switchTab('chart')" class="flex flex-col items-center gap-0.5 text-[#848E9C] py-1 transition">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M4 19h16M4 15l4-4 4 3 5-6 3 3"/>
-      </svg>
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19h16M4 15l4-4 4 3 5-6 3 3"/></svg>
       <span class="text-[10px] font-bold">Chart</span>
     </button>
-
     <div class="flex justify-center">
       <button id="nav-live" onclick="switchTab('live')" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#F0B90B] text-[#0B0E11] text-[10px] font-extrabold tracking-wider pulse-gold active:scale-95 transition">
-        <span class="w-1.5 h-1.5 rounded-full bg-[#0B0E11] pulse-live"></span>
-        LIVE
+        <span class="w-1.5 h-1.5 rounded-full bg-[#0B0E11] pulse-live"></span>LIVE
       </button>
     </div>
-
     <button id="nav-results" onclick="switchTab('results')" class="flex flex-col items-center gap-0.5 text-[#848E9C] py-1 transition">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-      </svg>
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
       <span class="text-[10px] font-bold">Results</span>
     </button>
   </nav>
 
-  <!-- LOCKED RULES MODAL -->
+  <!-- LOCKED RULES MODAL (MATCHING BACKTEST) -->
   <div id="rulesModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeRulesModal()">
     <div class="w-full max-w-[360px] bg-[#161A1E] border border-[#2B3139] rounded-2xl p-4 shadow-2xl" onclick="event.stopPropagation()">
       <h3 class="text-[14px] font-extrabold text-[#F0B90B] mb-2">4K Shield — Exact Locked Rules</h3>
@@ -447,19 +320,18 @@
         <li><strong>Sizing:</strong> $500 = 2 × $250 Slots • 3.0x Leverage</li>
         <li><strong>Trend Filter:</strong> EMA 50 / EMA 200 alignment</li>
         <li><strong>Entry:</strong> 20-bar breakout confirmation</li>
-        <li><strong>Shield Filters:</strong> Body ≥ 60%, Vol ≥ 1.5x, ADX ≥ 22</li>
-        <li><strong>Initial SL:</strong> min(1.0×ATR, 2.0%)</li>
-        <li><strong>Trailing:</strong> 1.0% → 0.4% lock, then 0.4% step</li>
-        <li><strong>Cap:</strong> 4.0% (1:4 Trail Cap)</li>
+        <li><strong>Filters:</strong> None extra (no Body/Vol/ADX filter)</li>
+        <li><strong>Initial SL:</strong> 2.0% Max</li>
+        <li><strong>Trailing:</strong> 0.4% → 0.4% step</li>
+        <li><strong>Cap:</strong> 4.0% (CAP_1_TO_4)</li>
       </ul>
-      <button onclick="closeRulesModal()" class="w-full mt-3 py-2.5 rounded-xl bg-[#F0B90B] text-[#0B0E11] text-[12px] font-extrabold active:scale-95 transition">
-        Close
-      </button>
+      <button onclick="closeRulesModal()" class="w-full mt-3 py-2.5 rounded-xl bg-[#F0B90B] text-[#0B0E11] text-[12px] font-extrabold active:scale-95 transition">Close</button>
     </div>
   </div>
 
   <script>
-    // 1. LOCKED BACKTEST TRADE LOG (01–15)
+    const FIREBASE_STATE_URL = "https://rajcryptoaialgo-default-rtdb.firebaseio.com/paper_trade/state.json";
+
     const BACKTEST_TRADES = [
       { id: "01", side: "—",    time: "Earlier bar",      pnl: null,   reason: "LOCKED_LOG" },
       { id: "02", side: "BUY",  time: "2026-09-03 20:00", pnl: 2.22,   reason: "STEP_1_TRAIL" },
@@ -484,55 +356,57 @@
         const sideCls = t.side === "BUY" ? "text-[#0ECB81]" : (t.side === "SELL" ? "text-[#F6465D]" : "text-[#848E9C]");
         const pnlCls = t.pnl === null ? "text-[#848E9C]" : (t.pnl >= 0 ? "text-[#0ECB81]" : "text-[#F6465D]");
         const pnlStr = t.pnl === null ? "—" : `${t.pnl >= 0 ? "+" : ""}${t.pnl.toFixed(2)}`;
-        return `
-          <tr>
-            <td class="py-1.5 px-2 text-[#848E9C]">${t.id}</td>
-            <td class="py-1.5 px-1 font-bold ${sideCls}">${t.side}</td>
-            <td class="py-1.5 px-1 text-[#EAECEF] text-[9.5px]">${t.time}</td>
-            <td class="py-1.5 px-1 text-right font-bold ${pnlCls}">${pnlStr}</td>
-            <td class="py-1.5 px-2 text-[#848E9C] text-[9.5px]">${t.reason}</td>
-          </tr>
-        `;
+        return `<tr><td class="py-1.5 px-2 text-[#848E9C]">${t.id}</td><td class="py-1.5 px-1 font-bold ${sideCls}">${t.side}</td><td class="py-1.5 px-1 text-[#EAECEF] text-[9.5px]">${t.time}</td><td class="py-1.5 px-1 text-right font-bold ${pnlCls}">${pnlStr}</td><td class="py-1.5 px-2 text-[#848E9C] text-[9.5px]">${t.reason}</td></tr>`;
       }).join("");
     }
 
-    // 2. OFFICIAL TRADINGVIEW LIVE CHART LOADER (Lazy-initialized when Chart tab opens)
+    async function syncFirebaseState() {
+      try {
+        const res = await fetch(FIREBASE_STATE_URL + "?t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) return;
+        const d = await res.json();
+        if (!d) return;
+        const r = d.radar || {};
+        if (typeof r.price === "number") document.getElementById("livePrice").textContent = "$" + r.price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        if (typeof r.ema50 === "number") document.getElementById("ema50Val").textContent = "$" + r.ema50.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        if (typeof r.ema200 === "number") document.getElementById("ema200Val").textContent = "$" + r.ema200.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        if (typeof r.atr14 === "number") document.getElementById("atr14Val").textContent = "$" + r.atr14.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        if (r.trend) {
+          const tb = document.getElementById("trendBadge");
+          tb.textContent = "TREND: " + r.trend;
+          tb.className = r.trend === "BULLISH"
+            ? "px-2 py-0.5 rounded-md bg-[#0ECB81]/15 border border-[#0ECB81]/40 text-[#0ECB81] text-[9px] font-extrabold"
+            : "px-2 py-0.5 rounded-md bg-[#F6465D]/15 border border-[#F6465D]/40 text-[#F6465D] text-[9px] font-extrabold";
+        }
+        if (Array.isArray(d.slots) && d.slots[0]) {
+          document.getElementById("slot1Status").textContent = d.slots[0].status || "HOLD / WAIT";
+          document.getElementById("liveSlot1Badge").textContent = (r.trend || "WAIT") + " • " + (d.slots[0].status || "HOLD");
+        }
+        if (d.updated_at) {
+          document.getElementById("syncStatus").innerHTML = `Base <strong class="text-white">$500.00</strong> • Synced <strong class="text-[#0ECB81]">${d.updated_at}</strong>`;
+        }
+      } catch (_) {}
+    }
+
     let tvWidgetInitialized = false;
     function initTradingViewChart() {
       if (tvWidgetInitialized) return;
       try {
         if (typeof TradingView !== "undefined" && TradingView.widget) {
           new TradingView.widget({
-            container_id: "tv_chart_container",
-            autosize: true,
-            symbol: "BINANCE:BTCUSDT",
-            interval: "240",
-            timezone: "Asia/Kolkata",
-            theme: "dark",
-            style: "1",
-            locale: "en",
-            toolbar_bg: "#0B0E11",
-            enable_publishing: false,
-            hide_top_toolbar: false,
-            hide_side_toolbar: true,
-            allow_symbol_change: false,
-            save_image: false,
+            container_id: "tv_chart_container", autosize: true, symbol: "BINANCE:BTCUSDT", interval: "240",
+            timezone: "Asia/Kolkata", theme: "dark", style: "1", locale: "en", toolbar_bg: "#0B0E11",
+            enable_publishing: false, hide_top_toolbar: false, hide_side_toolbar: true, allow_symbol_change: false, save_image: false,
           });
           tvWidgetInitialized = true;
         }
-      } catch (err) {
-        console.error("TradingView widget failed to initialize:", err);
-      }
+      } catch (err) { console.error(err); }
     }
 
-    // 3. TAB NAVIGATION
     function switchTab(name) {
-      ["trade", "chart", "live", "results"].forEach((t) => {
-        document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
-      });
+      ["trade", "chart", "live", "results"].forEach((t) => document.getElementById("tab-" + t).classList.toggle("hidden", t !== name));
       ["trade", "chart", "results"].forEach((t) => {
-        const el = document.getElementById("nav-" + t);
-        el.className = t === name
+        document.getElementById("nav-" + t).className = t === name
           ? "flex flex-col items-center gap-0.5 text-[#F0B90B] py-1 transition"
           : "flex flex-col items-center gap-0.5 text-[#848E9C] py-1 transition";
       });
@@ -540,58 +414,32 @@
       liveBtn.className = name === "live"
         ? "inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#F0B90B] text-[#0B0E11] text-[10px] font-extrabold tracking-wider ring-2 ring-white/80 pulse-gold active:scale-95 transition"
         : "inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#F0B90B] text-[#0B0E11] text-[10px] font-extrabold tracking-wider pulse-gold active:scale-95 transition";
-
-      if (name === "chart") {
-        setTimeout(initTradingViewChart, 60);
-      }
+      if (name === "chart") setTimeout(initTradingViewChart, 60);
     }
 
-    // 4. LIVE TAB & RESULTS SUB-TABS
     function setLiveMode(mode) {
-      const pBtn = document.getElementById("liveBtnPractice");
-      const cBtn = document.getElementById("liveBtnCoindcx");
-      const pView = document.getElementById("livePracticeView");
-      const cView = document.getElementById("liveCoindcxView");
-
-      if (mode === "PRACTICE") {
-        pBtn.className = "py-2 rounded-lg text-[11px] font-extrabold bg-[#F0B90B] text-[#0B0E11] transition";
-        cBtn.className = "py-2 rounded-lg text-[11px] font-bold bg-[#0B0E11] border border-[#2B3139] text-[#848E9C] transition";
-        pView.classList.remove("hidden");
-        cView.classList.add("hidden");
-      } else {
-        cBtn.className = "py-2 rounded-lg text-[11px] font-extrabold bg-[#F0B90B] text-[#0B0E11] transition";
-        pBtn.className = "py-2 rounded-lg text-[11px] font-bold bg-[#0B0E11] border border-[#2B3139] text-[#848E9C] transition";
-        cView.classList.remove("hidden");
-        pView.classList.add("hidden");
-      }
+      const isP = mode === "PRACTICE";
+      document.getElementById("liveBtnPractice").className = isP ? "py-2 rounded-lg text-[11px] font-extrabold bg-[#F0B90B] text-[#0B0E11] transition" : "py-2 rounded-lg text-[11px] font-bold bg-[#0B0E11] border border-[#2B3139] text-[#848E9C] transition";
+      document.getElementById("liveBtnCoindcx").className = !isP ? "py-2 rounded-lg text-[11px] font-extrabold bg-[#F0B90B] text-[#0B0E11] transition" : "py-2 rounded-lg text-[11px] font-bold bg-[#0B0E11] border border-[#2B3139] text-[#848E9C] transition";
+      document.getElementById("livePracticeView").classList.toggle("hidden", !isP);
+      document.getElementById("liveCoindcxView").classList.toggle("hidden", isP);
     }
 
     function setResultsMode(mode) {
-      const btBtn = document.getElementById("resBtnBt");
-      const lvBtn = document.getElementById("resBtnLive");
-      const btView = document.getElementById("resultsBacktestView");
-      const lvView = document.getElementById("resultsLiveView");
-
-      if (mode === "BACKTEST") {
-        btBtn.className = "py-2 rounded-lg text-[11px] font-extrabold bg-[#F0B90B] text-[#0B0E11] transition";
-        lvBtn.className = "py-2 rounded-lg text-[11px] font-bold bg-[#0B0E11] border border-[#2B3139] text-[#848E9C] transition";
-        btView.classList.remove("hidden");
-        lvView.classList.add("hidden");
-      } else {
-        lvBtn.className = "py-2 rounded-lg text-[11px] font-extrabold bg-[#F0B90B] text-[#0B0E11] transition";
-        btBtn.className = "py-2 rounded-lg text-[11px] font-bold bg-[#0B0E11] border border-[#2B3139] text-[#848E9C] transition";
-        lvView.classList.remove("hidden");
-        btView.classList.add("hidden");
-      }
+      const isBt = mode === "BACKTEST";
+      document.getElementById("resBtnBt").className = isBt ? "py-2 rounded-lg text-[11px] font-extrabold bg-[#F0B90B] text-[#0B0E11] transition" : "py-2 rounded-lg text-[11px] font-bold bg-[#0B0E11] border border-[#2B3139] text-[#848E9C] transition";
+      document.getElementById("resBtnLive").className = !isBt ? "py-2 rounded-lg text-[11px] font-extrabold bg-[#F0B90B] text-[#0B0E11] transition" : "py-2 rounded-lg text-[11px] font-bold bg-[#0B0E11] border border-[#2B3139] text-[#848E9C] transition";
+      document.getElementById("resultsBacktestView").classList.toggle("hidden", !isBt);
+      document.getElementById("resultsLiveView").classList.toggle("hidden", isBt);
     }
 
-    // 5. RULES MODAL
     function openRulesModal() { document.getElementById("rulesModal").classList.remove("hidden"); }
     function closeRulesModal() { document.getElementById("rulesModal").classList.add("hidden"); }
 
-    // INIT ON LOAD
     window.onload = function () {
       renderBacktestTable();
+      syncFirebaseState();
+      setInterval(syncFirebaseState, 5000);
     };
   </script>
 </body>
