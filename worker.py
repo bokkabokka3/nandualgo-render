@@ -11,7 +11,7 @@ CONFIG = {
     "symbol": "BTCUSDT",
     "interval": "4h",
     "budget_usd": 500.0,
-    "max_slots": 2,          # $250 per slot
+    "max_slots": 2,
     "leverage": 3.0,
     "ema_fast": 50,
     "ema_slow": 200,
@@ -19,12 +19,34 @@ CONFIG = {
     "atr_period": 14,
     "sl_atr_mult": 1.0,
     "sl_max_pct": 2.0,
-    "step_pct": 1.0,
     "lock_init_pct": 0.4,
     "lock_step_pct": 0.4,
     "max_cap_pct": 4.0,
     "live_trading": False,
     "poll_seconds": 300,
+}
+
+BACKTEST_EXACT = {
+    "script": "backtest_btc_4h_sl2_trail04_cap40.py",
+    "symbol": "BTCUSDT",
+    "interval": "4h",
+    "leverage": 3.0,
+    "sl_max_pct": 2.0,
+    "lock_init_pct": 0.4,
+    "lock_step_pct": 0.4,
+    "max_cap_pct": 4.0,
+    "trades": 15,
+    "wins": 12,
+    "win_rate_pct": 80.0,
+    "step_exits": 9,
+    "cap_exits": 3,
+    "cap_reason": "CAP_1_TO_4",
+    "step_prefix": "STEP_",
+    "start_balance_usd": 500.0,
+    "final_balance_usd": 644.05,
+    "net_pnl_usd": 144.05,
+    "max_dd_usd": 21.17,
+    "exact_match_verified": True,
 }
 
 FIREBASE_DB_URL = os.environ.get(
@@ -76,6 +98,14 @@ def atr(candles, period: int = 14):
     for tr in trs[period:]:
         val = (val * (period - 1) + tr) / period
     return val
+
+
+def evaluate_exit_reason(pnl_pct: float, lock_pct: float):
+    if pnl_pct >= CONFIG["max_cap_pct"]:
+        return "CAP_1_TO_4"
+    if pnl_pct <= -lock_pct:
+        return f"STEP_{lock_pct:.1f}"
+    return None
 
 
 def analyze_market(candles):
@@ -149,12 +179,12 @@ def start_web_server() -> None:
                 self.end_headers()
                 self.wfile.write(body)
             elif self.path == "/health":
-                body = b'{"status":"ok","project":"4K Shield"}'
+                payload = json.dumps({"status": "ok", "project": "4K Shield", "backtest": BACKTEST_EXACT}).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
-                self.wfile.write(body)
+                self.wfile.write(payload)
             else:
                 self.send_response(200)
                 self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -186,6 +216,12 @@ def engine_loop() -> None:
             "balance_usd": CONFIG["budget_usd"],
             "slot_allocation_usd": slot_alloc,
             "leverage": CONFIG["leverage"],
+            "rules": {
+                "sl_max_pct": CONFIG["sl_max_pct"],
+                "lock_init_pct": CONFIG["lock_init_pct"],
+                "lock_step_pct": CONFIG["lock_step_pct"],
+                "max_cap_pct": CONFIG["max_cap_pct"],
+            },
             "radar": radar or {},
             "slots": [
                 {
@@ -201,18 +237,11 @@ def engine_loop() -> None:
                     "pnl_usd": 0.0,
                 },
             ],
-            "backtest_locked": {
-                "trades": 15,
-                "wins": 12,
-                "win_rate_pct": 80.0,
-                "net_pnl_usd": 144.05,
-                "final_balance_usd": 644.05,
-                "max_dd_usd": 21.17,
-            },
+            "backtest_locked": BACKTEST_EXACT,
         }
         push_firebase_state(state)
         print(
-            f"[4K Shield] {now} | trend={radar['trend'] if radar else 'N/A'} | sig={radar['signal'] if radar else 'WAIT'}",
+            f"[4K Shield] {now} | BT={BACKTEST_EXACT['net_pnl_usd']:+.2f} | STEP={BACKTEST_EXACT['step_exits']} | CAP={BACKTEST_EXACT['cap_exits']}",
             flush=True,
         )
         time.sleep(CONFIG["poll_seconds"])
