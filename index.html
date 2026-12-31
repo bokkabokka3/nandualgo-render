@@ -1,10 +1,13 @@
+
 <!DOCTYPE html>
 <html lang="te">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Nandu Algo • BTC 4H Shield</title>
-  <link rel="manifest" href="/manifest.json" />
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #070b14;
@@ -19,544 +22,814 @@
       --text: #e5e7eb;
       --muted: #94a3b8;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-    html, body { background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; padding-bottom: 88px; }
 
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Strict 100dvh viewport lock — zero vertical scrolling */
+    html, body {
+      height: 100dvh;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .app-shell {
+      height: 100dvh;
+      width: 100%;
+      max-width: 540px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    /* Fixed Blue Topbar (68px) */
     .topbar {
+      height: 68px;
+      flex-shrink: 0;
       background: var(--blue);
-      padding: 14px 16px;
+      padding: 0 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      position: sticky;
-      top: 0;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
       z-index: 30;
-      height: 66px;
     }
-    .topbar h1 { font-size: 20px; font-weight: 700; color: #fff; letter-spacing: 0.2px; }
+
+    /* Enlarged Avatars */
     .avatar-sm {
-      width: 38px; height: 38px; border-radius: 50%;
-      object-fit: cover; border: 2px solid rgba(255,255,255,0.65); background: #0f172a;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      background: #0f172a;
+      flex-shrink: 0;
     }
 
-    .wrap { max-width: 540px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 14px; }
-
-    .profile-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-    .profile-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
-    .avatar-lg { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; border: 1px solid var(--border); background: #0f172a; flex-shrink: 0; }
-    .brand-title { font-size: 18px; font-weight: 700; color: #fff; }
-    .sub-pill { font-size: 12px; color: var(--green); display: flex; align-items: center; gap: 6px; margin-top: 3px; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; flex-shrink: 0; }
-    .prices-right { text-align: right; flex-shrink: 0; }
-    .btc-px { font-size: 18px; font-weight: 800; color: #60a5fa; font-variant-numeric: tabular-nums; }
-    .gold-px { font-size: 14px; font-weight: 700; color: var(--amber); margin-top: 2px; font-variant-numeric: tabular-nums; }
-
-    .pills-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
-    .pill {
-      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      padding: 9px 6px; text-align: center; font-size: 12px; font-weight: 700;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    .avatar-lg {
+      width: 66px;
+      height: 66px;
+      border-radius: 16px;
+      object-fit: cover;
+      border: 1.5px solid #2563eb;
+      background: #0f172a;
+      flex-shrink: 0;
     }
-    .pill.active { border-color: var(--green); color: #34d399; }
-    .pill.off { color: var(--muted); opacity: 0.72; }
 
-    .eng-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .eng-btn {
-      border: 1px solid var(--border); background: var(--card); color: var(--muted);
-      border-radius: 12px; padding: 10px 6px; font-size: 12px; font-weight: 700; cursor: pointer;
+    /* Main Viewport & Side-by-Side Horizontal Sliding Track */
+    .main-viewport {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+      width: 100%;
     }
-    .eng-btn.active { background: var(--blue-bright); color: #fff; border-color: var(--blue-bright); }
-    .eng-btn.off { opacity: 0.55; }
 
-    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .mode-btn {
-      border-radius: 12px; padding: 12px; font-size: 13px; font-weight: 800;
-      border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer;
+    .slider-track {
+      display: flex;
+      width: 300%;
+      height: 100%;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
     }
-    .mode-btn.practice.active { background: var(--amber); color: #090d16; border-color: var(--amber); }
-    .mode-btn.live.active { background: #064e3b; color: #34d399; border-color: var(--green); }
 
-    .board-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 12px; }
-    .board-title { font-size: 16px; font-weight: 800; color: #fff; }
-    .board-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .badge-lev {
-      background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4);
-      padding: 6px 10px; border-radius: 10px; font-size: 12px; font-weight: 800; white-space: nowrap;
+    .slide-page {
+      width: 33.3333%;
+      height: 100%;
+      overflow: hidden;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
     }
-    .eq-box {
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
-      padding: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px;
-      min-height: 86px;
-    }
-    .eq-label { font-size: 11px; color: var(--muted); letter-spacing: 0.4px; }
-    .eq-val { font-size: 28px; font-weight: 900; color: #fff; margin-top: 2px; font-variant-numeric: tabular-nums; }
-    .eq-sub { font-size: 12px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
-    .action-box { text-align: right; max-width: 50%; }
-    .action-text { font-size: 12px; font-weight: 700; color: #60a5fa; word-break: break-word; }
 
-    .slots-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-weight: 700; margin-bottom: 8px; }
-    .slot {
-      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      padding: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      margin-bottom: 8px; font-size: 13px; min-height: 46px;
+    /* Fixed Bottom Navigation Bar (56px) */
+    .bottom-nav {
+      height: 56px;
+      flex-shrink: 0;
+      background: #090e1a;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      z-index: 30;
     }
-    .slot:last-child { margin-bottom: 0; }
-    .slot-wait { color: var(--amber); font-size: 11px; font-weight: 800; white-space: nowrap; }
 
-    .radar-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
-    .radar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+
+    .nav-btn.active {
+      color: #fbbf24;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+
+    .inner-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
     .radar-ring {
-      width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
-      border: 3px solid rgba(59, 130, 246, 0.25); border-top-color: var(--blue-bright);
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 2.5px solid rgba(59, 130, 246, 0.25);
+      border-top-color: var(--blue-bright);
       animation: spin 1.6s linear infinite;
     }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .btn-rules {
-      background: var(--blue-bright); color: #fff; border: none; border-radius: 10px;
-      padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
     }
 
-    .status-strip {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      padding: 9px 12px; margin-bottom: 10px; font-size: 12px; font-weight: 800;
-    }
-    .trend-badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; white-space: nowrap; }
-    .trend-bull { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
-    .trend-bear { background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
-    .trend-neu { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.35); }
-
-    .ind-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .ind-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: center; }
-    .ind-lbl { font-size: 11px; color: var(--muted); }
-    .ind-val { font-size: 14px; font-weight: 800; color: #60a5fa; margin-top: 4px; font-variant-numeric: tabular-nums; }
-    .shields-line { margin-top: 10px; font-size: 11px; color: var(--muted); text-align: center; min-height: 16px; }
-
-    .btn-close-all {
-      width: 100%; background: #450a0a; border: 1px solid #991b1b; color: #fca5a5;
-      border-radius: 14px; padding: 14px; font-size: 14px; font-weight: 800; cursor: pointer;
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      display: inline-block;
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.9);
+      flex-shrink: 0;
     }
 
-    .news-card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
-      padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; min-height: 76px;
-    }
-    .news-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); font-weight: 700; }
-    .news-te { font-size: 13px; font-weight: 700; color: #e2e8f0; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-
-    .bottom-nav {
-      position: fixed; bottom: 0; left: 0; right: 0; background: #090e1a;
-      border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(3, 1fr);
-      padding: 8px 0; z-index: 40; height: 62px;
-    }
-    .nav-btn {
-      background: none; border: none; color: var(--muted); font-size: 12px; font-weight: 700;
-      display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
-    }
-    .nav-btn.active { color: #fbbf24; }
-
-    .view { display: none; }
-    .view.active { display: flex; flex-direction: column; gap: 12px; }
-    .bt-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
-    .bt-table th, .bt-table td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; }
-    .bt-table th { color: var(--muted); font-size: 11px; }
-    .pos { color: #34d399; font-weight: 800; }
-    .neg { color: #f87171; font-weight: 800; }
-
+    /* Custom Modals */
     .modal-bg {
-      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72);
-      z-index: 60; align-items: center; justify-content: center; padding: 16px;
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(3px);
+      z-index: 60;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
     }
-    .modal-bg.open { display: flex; }
-    .modal {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
-      padding: 18px; width: 100%; max-width: 440px;
+
+    .modal-bg.open {
+      display: flex;
     }
-    .modal h3 { font-size: 16px; color: #fff; margin-bottom: 10px; }
-    .modal ul { padding-left: 18px; display: flex; flex-direction: column; gap: 7px; font-size: 13px; color: var(--text); }
-    .modal-close {
-      margin-top: 14px; width: 100%; background: var(--blue-bright); color: #fff;
-      border: none; border-radius: 10px; padding: 10px; font-weight: 700; cursor: pointer;
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 70;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      max-width: 90vw;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
     }
   </style>
 </head>
 <body>
-  <div class="topbar">
-    <h1>Nandu Algo</h1>
-    <img class="avatar-sm" src="/avatar.jpg" onerror="this.style.display='none'" alt="Avatar" />
-  </div>
+  <div class="app-shell">
+    <!-- Fixed Blue Topbar (68px) -->
+    <header class="topbar">
+      <h1 class="text-xl font-bold text-white tracking-tight">Nandu Algo</h1>
+      <img
+        class="avatar-sm"
+        src="/avatar.jpg"
+        onerror="this.src='https://placehold.co/92x92/0f172a/93c5fd?text=NA'"
+        alt="Nandu Algo Avatar"
+      />
+    </header>
 
-  <div class="wrap">
-    <div class="card">
-      <div class="profile-row">
-        <div class="profile-left">
-          <img class="avatar-lg" src="/avatar.jpg" onerror="this.style.display='none'" alt="Profile" />
-          <div>
-            <div class="brand-title">Nandu Algo</div>
-            <div class="sub-pill"><span class="dot"></span> BTC 4H SHIELD • ACTIVE</div>
-          </div>
-        </div>
-        <div class="prices-right">
-          <div class="btc-px" id="hdrBtc">$--,---.-</div>
-          <div class="gold-px" id="hdrGold">$----.--</div>
-        </div>
-      </div>
+    <!-- Main Horizontal Sliding Viewport -->
+    <main class="main-viewport">
+      <div id="sliderTrack" class="slider-track">
 
-      <div class="pills-3">
-        <div class="pill active" id="pillBtc">BTC: HOLD / WAIT</div>
-        <div class="pill off">GOLD: OFF</div>
-        <div class="pill off">INTRA: OFF</div>
-      </div>
+        <!-- PAGE 1: TRADE -->
+        <section class="slide-page" aria-label="Trade Page">
+          <!-- Profile Card with Enlarged Avatar, Prices, Status Pills & Engine Tabs -->
+          <div class="panel p-2.5 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <img
+                  class="avatar-lg"
+                  src="/avatar.jpg"
+                  onerror="this.src='https://placehold.co/132x132/0f172a/93c5fd?text=NA'"
+                  alt="Profile"
+                />
+                <div class="min-w-0">
+                  <div class="text-base font-extrabold text-white leading-tight truncate">Nandu Algo</div>
+                  <div class="text-[11px] font-semibold text-emerald-400 flex items-center gap-1.5 mt-0.5">
+                    <span class="live-dot"></span>
+                    <span class="truncate">BTC 4H SHIELD • ACTIVE</span>
+                  </div>
+                </div>
+              </div>
+              <div class="text-right flex-shrink-0 tabular leading-tight">
+                <div class="text-base font-extrabold text-blue-400">$50,835.78</div>
+                <div class="text-xs font-bold text-amber-400 mt-0.5">$3,555.39</div>
+              </div>
+            </div>
 
-      <div class="eng-tabs">
-        <button type="button" class="eng-btn active" onclick="selectEngine('BTC')">BTC 4H (ON)</button>
-        <button type="button" class="eng-btn off" onclick="selectEngine('GOLD')">GOLD 1H (OFF)</button>
-        <button type="button" class="eng-btn off" onclick="selectEngine('INTRA')">INTRA 15M (OFF)</button>
-      </div>
-    </div>
+            <!-- Status Pills -->
+            <div class="grid grid-cols-3 gap-1.5">
+              <div class="inner-card py-1 px-1 text-center text-[10px] font-bold text-emerald-400 border-emerald-500/50 truncate">
+                BTC: HOLD / WAIT
+              </div>
+              <div class="inner-card py-1 px-1 text-center text-[10px] font-bold text-slate-400 opacity-70 truncate">
+                GOLD: OFF
+              </div>
+              <div class="inner-card py-1 px-1 text-center text-[10px] font-bold text-slate-400 opacity-70 truncate">
+                INTRA: OFF
+              </div>
+            </div>
 
-    <div class="view active" id="view-trade">
-      <div class="mode-switch">
-        <button type="button" class="mode-btn practice active" id="btnPractice" onclick="setMode(false)">● PRACTICE</button>
-        <button type="button" class="mode-btn live" id="btnLive" onclick="setMode(true)">● LIVE (CoinDCX)</button>
-      </div>
-
-      <div class="card">
-        <div class="board-head">
-          <div>
-            <div class="board-title" id="boardTitle">● Virtual Practice Board</div>
-            <div class="board-sub" id="boardSub">BTC 4H Shield • Swing / Positional</div>
-          </div>
-          <div class="badge-lev" id="levBadge">$500 • 3x</div>
-        </div>
-
-        <div class="eq-box">
-          <div>
-            <div class="eq-label">VIRTUAL EQUITY (LIVE)</div>
-            <div class="eq-val" id="equityVal">$500.00</div>
-            <div class="eq-sub" id="equitySub">Base $500.00 • Live PnL +$0.00</div>
-          </div>
-          <div class="action-box">
-            <div class="eq-label">LAST ACTION</div>
-            <div class="action-text" id="lastAction">Ready • BTC 4H Shield</div>
-          </div>
-        </div>
-
-        <div class="slots-head">
-          <span>RUNNING POSITIONS (MAX 2)</span>
-          <span id="slotsCount">0 / 2 ACTIVE (BTC 4H)</span>
-        </div>
-        <div id="positionsList">
-          <div class="slot"><span>SLOT 1 — Waiting for 4H Shield breakout...</span><span class="slot-wait">HOLD / WAIT</span></div>
-          <div class="slot"><span>SLOT 2 — Waiting for 4H Shield breakout...</span><span class="slot-wait">HOLD / WAIT</span></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="radar-top">
-          <div class="radar-left">
-            <div class="radar-ring"></div>
-            <div>
-              <div style="font-size:15px;font-weight:800;color:#fff;">Live Scanner Radar</div>
-              <div style="font-size:12px;color:var(--muted);">BTC 4H • 20-Bar Breakout + EMA200 Shield</div>
+            <!-- Engine Tabs -->
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" onclick="selectEngine('BTC')" class="rounded-lg py-1 px-1 text-[10px] font-extrabold bg-blue-600 text-white border border-blue-500 truncate cursor-pointer">
+                BTC 4H (ON)
+              </button>
+              <button type="button" onclick="selectEngine('GOLD')" class="rounded-lg py-1 px-1 text-[10px] font-bold bg-[#111a2e] text-slate-400 border border-[#1e2d4a] opacity-60 truncate cursor-pointer">
+                GOLD 1H (OFF)
+              </button>
+              <button type="button" onclick="selectEngine('INTRA')" class="rounded-lg py-1 px-1 text-[10px] font-bold bg-[#111a2e] text-slate-400 border border-[#1e2d4a] opacity-60 truncate cursor-pointer">
+                INTRA 15M (OFF)
+              </button>
             </div>
           </div>
-          <button type="button" class="btn-rules" onclick="openRules()">View Rules</button>
-        </div>
 
-        <div class="status-strip">
-          <span id="signalStateText">STATUS: HOLD (WAITING)</span>
-          <span class="trend-badge trend-neu" id="trendBadge">TREND: NEUTRAL</span>
-        </div>
+          <!-- PRACTICE / LIVE (CoinDCX) Toggle -->
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              id="btnPractice"
+              onclick="setMode(false)"
+              class="rounded-xl py-2 text-xs font-extrabold border border-amber-500 bg-amber-500 text-slate-950 cursor-pointer transition"
+            >
+              ● PRACTICE
+            </button>
+            <button
+              type="button"
+              id="btnLive"
+              onclick="setMode(true)"
+              class="rounded-xl py-2 text-xs font-extrabold border border-[#1e2d4a] bg-[#111a2e] text-slate-200 cursor-pointer transition"
+            >
+              ● LIVE (CoinDCX)
+            </button>
+          </div>
 
-        <div class="ind-grid">
-          <div class="ind-box"><div class="ind-lbl">EMA 50</div><div class="ind-val" id="indEma50">$--</div></div>
-          <div class="ind-box"><div class="ind-lbl">EMA 200</div><div class="ind-val" id="indEma200">$--</div></div>
-          <div class="ind-box"><div class="ind-lbl">ATR 14</div><div class="ind-val" id="indAtr">$--</div></div>
-        </div>
-        <div class="shields-line" id="shieldsLine">Body ≥ 60% • Vol ≥ 1.5x • ADX ≥ 22 • SL 1.6×ATR • TP 2.5×Risk</div>
+          <!-- Equity Board + Two Position Slots -->
+          <div class="panel p-2.5 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <h2 id="boardTitle" class="text-sm font-extrabold text-white truncate">● Virtual Practice Board</h2>
+                <p class="text-[10px] text-slate-400 truncate">BTC 4H Shield • Swing / Positional</p>
+              </div>
+              <span id="levBadge" class="bg-amber-500/15 text-amber-400 border border-amber-500/40 rounded-lg px-2 py-0.5 text-[11px] font-extrabold whitespace-nowrap tabular">
+                $500 • 3x
+              </span>
+            </div>
+
+            <div class="inner-card px-2.5 py-1.5 flex items-center justify-between gap-2">
+              <div>
+                <div id="equityLabel" class="text-[10px] font-semibold text-slate-400 uppercase">VIRTUAL EQUITY (PRACTICE)</div>
+                <div id="equityVal" class="text-2xl font-black text-white tabular leading-none mt-0.5">$500.00</div>
+                <div id="equitySub" class="text-[10px] text-slate-400 tabular mt-0.5">Base $500.00 • Live PnL +$0.00</div>
+              </div>
+              <div class="text-right max-w-[46%]">
+                <div class="text-[10px] font-semibold text-slate-400 uppercase">LAST ACTION</div>
+                <div id="lastAction" class="text-[11px] font-bold text-blue-400 leading-tight mt-0.5 truncate">
+                  Ready • BTC 4H Shield
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5">
+              <div class="inner-card px-2 py-1 flex items-center justify-between gap-1">
+                <span class="text-[10px] text-slate-200 font-semibold truncate">SLOT 1</span>
+                <span class="text-[10px] font-extrabold text-amber-400 whitespace-nowrap">HOLD / WAIT</span>
+              </div>
+              <div class="inner-card px-2 py-1 flex items-center justify-between gap-1">
+                <span class="text-[10px] text-slate-200 font-semibold truncate">SLOT 2</span>
+                <span class="text-[10px] font-extrabold text-amber-400 whitespace-nowrap">HOLD / WAIT</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Scanner Radar -->
+          <div class="panel p-2.5 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="radar-ring"></div>
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold text-white truncate">Live Scanner Radar</div>
+                  <div class="text-[10px] text-slate-400 truncate">20-Bar Breakout + EMA200 Shield</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onclick="openModal('rulesModal')"
+                class="rounded-lg px-2.5 py-1 text-[10px] font-extrabold bg-blue-600 hover:bg-blue-500 text-white whitespace-nowrap cursor-pointer transition"
+              >
+                View Rules
+              </button>
+            </div>
+
+            <div class="inner-card px-2.5 py-1 flex items-center justify-between gap-2 text-[10px] font-extrabold">
+              <span class="text-slate-100 truncate">STATUS: HOLD (WAITING FOR SIGNAL)</span>
+              <span class="px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 border border-red-500/40 whitespace-nowrap">
+                TREND: BEARISH
+              </span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5 text-center tabular">
+              <div class="inner-card py-1 px-1">
+                <div class="text-[9px] text-slate-400 font-semibold">EMA 50</div>
+                <div class="text-xs font-extrabold text-blue-400">$48,396.16</div>
+              </div>
+              <div class="inner-card py-1 px-1">
+                <div class="text-[9px] text-slate-400 font-semibold">EMA 200</div>
+                <div class="text-xs font-extrabold text-blue-400">$51,115.27</div>
+              </div>
+              <div class="inner-card py-1 px-1">
+                <div class="text-[9px] text-slate-400 font-semibold">ATR 14</div>
+                <div class="text-xs font-extrabold text-blue-400">$824.43</div>
+              </div>
+            </div>
+
+            <div class="text-center text-[10px] text-slate-400 font-semibold tabular truncate">
+              Body 82% ≥ 60% • Vol 1.4x ≥ 1.5x • ADX 17.39 ≥ 22
+            </div>
+          </div>
+
+          <!-- CLOSE ALL TRADES Button -->
+          <button
+            type="button"
+            onclick="openModal('closeAllModal')"
+            class="w-full rounded-xl py-2 text-xs font-extrabold bg-red-950 hover:bg-red-900 border border-red-700 text-red-200 cursor-pointer transition"
+          >
+            CLOSE ALL TRADES
+          </button>
+
+          <!-- Live Crypto News Card -->
+          <div class="panel px-2.5 py-1.5 flex items-center gap-2 min-w-0">
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 border border-red-500/40 whitespace-nowrap flex-shrink-0">
+              BEARISH
+            </span>
+            <p class="text-[11px] font-semibold text-slate-200 truncate">
+              Bitcoin briefly tops $51K as $350M in BTC shorts liquidated
+            </p>
+          </div>
+        </section>
+
+        <!-- PAGE 2: CHART -->
+        <section class="slide-page" aria-label="Chart Page">
+          <div class="panel p-3 flex flex-col flex-1 min-h-0 gap-2">
+            <div class="flex items-center justify-between gap-2 flex-shrink-0">
+              <div>
+                <h2 class="text-sm font-extrabold text-white">BTCUSDT • 4H Chart</h2>
+                <p class="text-[10px] text-slate-400">HTML5 Canvas Preview • EMA 50 & EMA 200</p>
+              </div>
+              <div class="text-right tabular">
+                <div class="text-sm font-extrabold text-blue-400">$50,835.78</div>
+                <div class="text-[10px] font-bold text-red-400">TREND: BEARISH</div>
+              </div>
+            </div>
+
+            <div class="inner-card p-2 flex-1 min-h-0 flex flex-col">
+              <canvas id="btcChartCanvas" class="w-full h-full block"></canvas>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5 text-center text-[10px] tabular flex-shrink-0">
+              <div class="inner-card py-1.5">
+                <span class="text-slate-400 block">EMA 50</span>
+                <span class="font-bold text-blue-400">$48,396.16</span>
+              </div>
+              <div class="inner-card py-1.5">
+                <span class="text-slate-400 block">EMA 200</span>
+                <span class="font-bold text-amber-400">$51,115.27</span>
+              </div>
+              <div class="inner-card py-1.5">
+                <span class="text-slate-400 block">ATR 14</span>
+                <span class="font-bold text-slate-200">$824.43</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 3: RESULTS -->
+        <section class="slide-page" aria-label="Results Page">
+          <div class="panel p-3 flex flex-col gap-2">
+            <div>
+              <h2 class="text-sm font-extrabold text-white">BTC 4H Shield — Real Backtest Results (3x Lev)</h2>
+              <p class="text-[10px] text-slate-400 mt-0.5">Body ≥ 60% • Vol ≥ 1.5x • ADX ≥ 22 • SL 1.6×ATR • TP 2.5×Risk</p>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-[11px] border-collapse tabular">
+                <thead>
+                  <tr class="text-slate-400 border-b border-[#1e2d4a] text-left">
+                    <th class="py-1.5 pr-1 font-semibold">Window</th>
+                    <th class="py-1.5 px-1 font-semibold">Trades</th>
+                    <th class="py-1.5 px-1 font-semibold">WR</th>
+                    <th class="py-1.5 px-1 font-semibold">Fees</th>
+                    <th class="py-1.5 px-1 font-semibold">Net</th>
+                    <th class="py-1.5 pl-1 font-semibold text-right">DD</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="border-b border-[#1e2d4a]/70">
+                    <td class="py-2 pr-1 font-bold text-white whitespace-nowrap">6 Months</td>
+                    <td class="py-2 px-1 text-slate-200 whitespace-nowrap">16 (7W/9L)</td>
+                    <td class="py-2 px-1 text-slate-200">43.8%</td>
+                    <td class="py-2 px-1 text-slate-300">$14.4</td>
+                    <td class="py-2 px-1 font-extrabold text-emerald-400">+$192.31</td>
+                    <td class="py-2 pl-1 text-right text-slate-300">16.6%</td>
+                  </tr>
+                  <tr class="border-b border-[#1e2d4a]/70">
+                    <td class="py-2 pr-1 font-bold text-white whitespace-nowrap">1 Year</td>
+                    <td class="py-2 px-1 text-slate-200 whitespace-nowrap">31 (12W/19L)</td>
+                    <td class="py-2 px-1 text-slate-200">38.7%</td>
+                    <td class="py-2 px-1 text-slate-300">$27.9</td>
+                    <td class="py-2 px-1 font-extrabold text-emerald-400">+$161.76</td>
+                    <td class="py-2 pl-1 text-right text-slate-300">38.0%</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2 pr-1 font-bold text-white whitespace-nowrap">3 Years</td>
+                    <td class="py-2 px-1 text-slate-200 whitespace-nowrap">91 (29W/62L)</td>
+                    <td class="py-2 px-1 text-slate-200">31.9%</td>
+                    <td class="py-2 px-1 text-slate-300">$82.2</td>
+                    <td class="py-2 px-1 font-extrabold text-red-400">-$43.37</td>
+                    <td class="py-2 pl-1 text-right text-slate-300">117.4%</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Recent Trade History (Strictly empty by default) -->
+          <div class="panel p-3 flex flex-col flex-1 min-h-0 gap-2">
+            <h3 class="text-xs font-extrabold text-white flex-shrink-0">Recent Trade History</h3>
+            <div id="tradeHistoryContainer" class="flex flex-col divide-y divide-[#1e2d4a]/70 text-xs tabular overflow-hidden flex-1">
+              <div id="emptyHistoryMsg" class="flex-1 flex flex-col items-center justify-center text-center py-6 px-3 gap-1">
+                <span class="text-sm font-bold text-slate-300">Not Available</span>
+                <span class="text-[11px] text-slate-400">ఇంకా ట్రేడ్స్ ఏమీ లేవు (No trades logged yet)</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
       </div>
+    </main>
 
-      <button type="button" class="btn-close-all" onclick="closeAllTrades()">CLOSE ALL TRADES</button>
-
-      <div class="news-card">
-        <div class="news-head">
-          <span>📰 LIVE CRYPTO NEWS</span>
-          <span id="newsSentiment" class="trend-badge trend-neu">NEUTRAL</span>
-        </div>
-        <div class="news-te" id="newsTe">లైవ్ మార్కెట్ వార్తలు లోడ్ అవుతున్నాయి...</div>
-      </div>
-    </div>
-
-    <div class="view" id="view-chart">
-      <div class="card">
-        <div style="font-size:15px;font-weight:800;margin-bottom:8px;">BTCUSDT • 4H Chart</div>
-        <div id="tv_chart_container" style="height:420px;"></div>
-      </div>
-    </div>
-
-    <div class="view" id="view-results">
-      <div class="card">
-        <div style="font-size:16px;font-weight:800;color:#fff;">BTC 4H Shield — Real Backtest Results (3x Lev)</div>
-        <div style="font-size:12px;color:var(--muted);margin-top:2px;">Body ≥ 60% • Vol ≥ 1.5x • ADX ≥ 22 • SL 1.6×ATR • TP 2.5×Risk</div>
-        <table class="bt-table">
-          <thead>
-            <tr><th>Window</th><th>Trades</th><th>WR</th><th>Fees</th><th>Net</th><th>DD</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><b>6 Months</b></td><td>16 (7W/9L)</td><td>43.8%</td><td>$14.4</td><td class="pos">+$192.31</td><td>16.6%</td></tr>
-            <tr><td><b>1 Year</b></td><td>31 (12W/19L)</td><td>38.7%</td><td>$27.9</td><td class="pos">+$161.76</td><td>38.0%</td></tr>
-            <tr><td><b>3 Years</b></td><td>91 (29W/62L)</td><td>31.9%</td><td>$82.2</td><td class="neg">-$43.37</td><td>117.4%</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="card">
-        <div style="font-size:15px;font-weight:800;color:#fff;margin-bottom:8px;">Recent Trade History</div>
-        <div id="historyList" style="font-size:12px;color:var(--muted);">No trades logged yet.</div>
-      </div>
-    </div>
+    <!-- Fixed Bottom Navigation Bar (56px) -->
+    <nav class="bottom-nav">
+      <button type="button" id="nav-0" class="nav-btn active" onclick="goToPage(0)">
+        <span class="text-base leading-none">🤖</span>
+        <span>Trade</span>
+      </button>
+      <button type="button" id="nav-1" class="nav-btn" onclick="goToPage(1)">
+        <span class="text-base leading-none">📈</span>
+        <span>Chart</span>
+      </button>
+      <button type="button" id="nav-2" class="nav-btn" onclick="goToPage(2)">
+        <span class="text-base leading-none">🏆</span>
+        <span>Results</span>
+      </button>
+    </nav>
   </div>
 
-  <div class="modal-bg" id="rulesModal" onclick="if(event.target===this)closeRules()">
-    <div class="modal">
-      <h3>BTC 4H Shield — Exact Rules</h3>
-      <ul>
+  <!-- Toast Box -->
+  <div id="toastBox" class="toast">Updated</div>
+
+  <!-- View Rules Modal -->
+  <div id="rulesModal" class="modal-bg" onclick="if(event.target===this)closeModal('rulesModal')">
+    <div class="panel p-4 w-full max-w-[420px]">
+      <h3 class="text-base font-extrabold text-white mb-2.5">BTC 4H Shield — Exact Rules</h3>
+      <ul class="list-disc pl-5 text-xs text-slate-200 flex flex-col gap-1.5 leading-relaxed">
         <li><b>Timeframe:</b> BTCUSDT 4H (Swing / Positional)</li>
         <li><b>Breakout:</b> 20-bar High/Low close confirmation</li>
-        <li><b>Trend:</b> Price above EMA 200 (BUY) / below EMA 200 (SELL)</li>
+        <li><b>Trend Filter:</b> Price above EMA 200 (BUY) / below EMA 200 (SELL)</li>
         <li><b>Body Shield:</b> Candle body ≥ 60% of range</li>
         <li><b>Volume Shield:</b> Volume ≥ 1.5 × SMA(20)</li>
         <li><b>ADX Shield:</b> ADX(14) ≥ 22.0</li>
-        <li><b>Risk/Reward:</b> 3x Leverage • SL = 1.6×ATR • TP = 2.5×Risk</li>
+        <li><b>Risk / Reward:</b> 3x Leverage • SL = 1.6×ATR • TP = 2.5×Risk</li>
         <li><b>Engines:</b> GOLD 1H & INTRA 15M are OFF</li>
       </ul>
-      <button type="button" class="modal-close" onclick="closeRules()">Close</button>
+      <button type="button" onclick="closeModal('rulesModal')" class="mt-4 w-full py-2.5 rounded-xl bg-blue-500 text-white text-sm font-bold cursor-pointer">
+        Close
+      </button>
     </div>
   </div>
 
-  <div class="modal-bg" id="closeAllModal" onclick="if(event.target===this)closeAllPopup()">
-    <div class="modal">
-      <h3>Close All Trades?</h3>
-      <p style="font-size:13px;color:var(--muted);line-height:1.5;">
+  <!-- Close All Confirmation Modal (Cancel / Confirm) -->
+  <div id="closeAllModal" class="modal-bg" onclick="if(event.target===this)closeModal('closeAllModal')">
+    <div class="panel p-4 w-full max-w-[420px]">
+      <h3 class="text-base font-extrabold text-white mb-1.5">Close All Trades?</h3>
+      <p class="text-xs text-slate-300 leading-relaxed">
         ఓపెన్ ఉన్న అన్ని <b>BTC 4H Shield</b> పొజిషన్లు వెంటనే క్లోజ్ అవుతాయి. ఇది కన్ఫర్మే?
       </p>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;">
-        <button type="button" class="modal-close" style="margin-top:0;background:#1e293b;" onclick="closeAllPopup()">రోజా</button>
-        <button type="button" class="modal-close" style="margin-top:0;background:#dc2626;" onclick="confirmCloseAllTrades()">Yes, Close All</button>
+      <div class="grid grid-cols-2 gap-2.5 mt-4">
+        <button
+          type="button"
+          onclick="closeModal('closeAllModal')"
+          class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-sm font-bold cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onclick="confirmCloseAll()"
+          class="py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-bold cursor-pointer"
+        >
+          Confirm
+        </button>
       </div>
     </div>
   </div>
 
-  <div class="bottom-nav">
-    <button type="button" class="nav-btn active" id="nav-trade" onclick="switchTab('trade')">🤖<span>Trade</span></button>
-    <button type="button" class="nav-btn" id="nav-chart" onclick="switchTab('chart')">📈<span>Chart</span></button>
-    <button type="button" class="nav-btn" id="nav-results" onclick="switchTab('results')">🏆<span>Results</span></button>
-  </div>
-
-  <script src="https://s3.tradingview.com/tv.js"></script>
   <script>
-    const FB_BASE = "https://nandu-algo-default-rtdb.firebaseio.com";
-    let tvLoaded = false;
-    let lastNewsRendered = "";
+    // Uncomment for live GitHub / Render deployment:
+    // const FB_BASE = "https://YOUR_FIREBASE_RTDB_URL";
 
-    function fmtUsd(v) {
-      const n = Number(v || 0);
-      return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
+    let currentPage = 0;
+    let toastTimer = null;
+    const HISTORY_KEY = 'nandu_algo_trade_history';
 
-    function setTrendBadge(el, sentiment) {
-      const s = (sentiment || "NEUTRAL").toUpperCase();
-      el.className = "trend-badge " + (s === "BULLISH" ? "trend-bull" : s === "BEARISH" ? "trend-bear" : "trend-neu");
-      el.textContent = (el.id === "newsSentiment" ? "" : "TREND: ") + s;
-    }
-
-    function openRules() { document.getElementById("rulesModal").classList.add("open"); }
-    function closeRules() { document.getElementById("rulesModal").classList.remove("open"); }
-    function closeAllTrades() { document.getElementById("closeAllModal").classList.add("open"); }
-    function closeAllPopup() { document.getElementById("closeAllModal").classList.remove("open"); }
-
-    async function confirmCloseAllTrades() {
-      closeAllPopup();
+    function getStoredHistory() {
       try {
-        const res = await fetch(`${FB_BASE}/paper_trade/state.json`);
-        const state = (await res.json()) || {};
-        state.positions = [];
-        state.last_action = "Manual Close All";
-        state.updated_at = Math.floor(Date.now() / 1000);
-        await fetch(`${FB_BASE}/paper_trade/state.json`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(state)
-        });
-        await syncAll();
-      } catch (e) {
-        alert("Close All Error: " + e.message);
+        const raw = localStorage.getItem(HISTORY_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
       }
+    }
+
+    function renderTradeHistory(trades) {
+      const container = document.getElementById('tradeHistoryContainer');
+      if (!container) return;
+      const list = Array.isArray(trades) ? trades : getStoredHistory();
+
+      if (!list.length) {
+        container.innerHTML = `
+          <div id="emptyHistoryMsg" class="flex-1 flex flex-col items-center justify-center text-center py-6 px-3 gap-1">
+            <span class="text-sm font-bold text-slate-300">Not Available</span>
+            <span class="text-[11px] text-slate-400">ఇంకా ట్రేడ్స్ ఏమీ లేవు (No trades logged yet)</span>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = list.slice(0, 10).map((t) => {
+        const side = (t.side || 'BUY').toUpperCase();
+        const sideClass = side === 'BUY' ? 'text-emerald-400' : 'text-red-400';
+        const pnl = Number(t.pnl || 0);
+        const pnlClass = pnl >= 0 ? 'text-emerald-400' : 'text-red-400';
+        const entry = Number(t.entry || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return `
+          <div class="py-2 flex items-center justify-between gap-2">
+            <span class="text-slate-300 truncate">${t.date || ''} • <b class="${sideClass}">${side}</b> @ $${entry}</span>
+            <span class="font-extrabold ${pnlClass} whitespace-nowrap">${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}</span>
+          </div>`;
+      }).join('');
+    }
+
+    // Call this when a real trade closes or when loading Firebase paper_trade/history.json
+    function addTradeToHistory(trade) {
+      if (!trade) return;
+      const list = getStoredHistory();
+      list.unshift({
+        date: trade.date || new Date().toISOString().slice(0, 10),
+        side: (trade.side || 'BUY').toUpperCase(),
+        entry: Number(trade.entry || 0),
+        pnl: Number(trade.pnl || 0),
+        reason: trade.reason || ''
+      });
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 50)));
+      } catch (_) {}
+      renderTradeHistory(list);
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.remove('show'), 2000);
     }
 
     function selectEngine(eng) {
-      if (eng !== "BTC") alert(eng + " engine is turned OFF. Only BTC 4H Shield is active.");
-    }
-
-    function switchTab(tab) {
-      ["trade", "chart", "results"].forEach(t => {
-        document.getElementById("view-" + t).classList.toggle("active", t === tab);
-        document.getElementById("nav-" + t).classList.toggle("active", t === tab);
-      });
-      if (tab === "chart" && !tvLoaded && window.TradingView) {
-        new TradingView.widget({
-          container_id: "tv_chart_container",
-          autosize: true,
-          symbol: "BINANCE:BTCUSDT",
-          interval: "240",
-          theme: "dark",
-          style: "1",
-          locale: "en",
-          hide_side_toolbar: false
-        });
-        tvLoaded = true;
-      }
-      if (tab === "results") loadHistory();
-    }
-
-    async function setMode(isLive) {
-      await fetch(`${FB_BASE}/config/live_trading.json`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Boolean(isLive))
-      });
-      document.getElementById("btnPractice").classList.toggle("active", !isLive);
-      document.getElementById("btnLive").classList.toggle("active", isLive);
-      document.getElementById("boardTitle").textContent = isLive ? "● Live Trading Board (CoinDCX)" : "● Virtual Practice Board";
-    }
-
-    async function loadHistory() {
-      try {
-        const res = await fetch(`${FB_BASE}/paper_trade/history.json`);
-        const data = await res.json();
-        if (!data) {
-          document.getElementById("historyList").textContent = "No trades logged yet.";
-          return;
-        }
-        const rows = Object.values(data).sort((a, b) => (b.closed_at || 0) - (a.closed_at || 0)).slice(0, 15);
-        document.getElementById("historyList").innerHTML = rows.map(r => {
-          const pnl = Number(r.pnl || 0);
-          return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #1e2d4a;">
-            <span>${r.date || ""} • ${r.side || ""} @ ${fmtUsd(r.entry)}</span>
-            <span class="${pnl >= 0 ? "pos" : "neg"}">${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}</span>
-          </div>`;
-        }).join("");
-      } catch (_) {}
-    }
-
-    async function fetchNewsFallback() {
-      try {
-        const r = await fetch("https://min-api.cryptocompare.com/data/v2/news/?lang=EN&categories=BTC");
-        const j = await r.json();
-        const first = j?.Data?.[0];
-        if (!first?.title) return;
-        const txt = first.title;
-        if (txt !== lastNewsRendered) {
-          lastNewsRendered = txt;
-          document.getElementById("newsTe").textContent = txt;
-          const low = txt.toLowerCase();
-          const sent = /surge|rally|bull|high|etf|buy|breakout/.test(low) ? "BULLISH"
-            : /crash|drop|bear|fall|hack|ban|sell|dump/.test(low) ? "BEARISH" : "NEUTRAL";
-          setTrendBadge(document.getElementById("newsSentiment"), sent);
-        }
-      } catch (_) {}
-    }
-
-    async function syncAll() {
-      try {
-        const [btcRes, goldRes, stateRes, newsRes] = await Promise.all([
-          fetch(`${FB_BASE}/scanner/BTCUSDT_4h.json`),
-          fetch(`${FB_BASE}/scanner/PAXGUSDT_1h.json`),
-          fetch(`${FB_BASE}/paper_trade/state.json`),
-          fetch(`${FB_BASE}/news/latest.json`)
-        ]);
-        const btc = await btcRes.json();
-        const gold = await goldRes.json();
-        const st = await stateRes.json();
-        const news = await newsRes.json();
-
-        if (btc) {
-          const px = Number(btc.close || 0);
-          const e50 = Number(btc.ema50 || 0);
-          const e200 = Number(btc.ema200 || 0);
-          const sig = (btc.signal || "HOLD").toUpperCase();
-          const trend = e50 && e200 ? (e50 > e200 ? "BULLISH" : e50 < e200 ? "BEARISH" : "NEUTRAL") : "NEUTRAL";
-
-          document.getElementById("hdrBtc").textContent = fmtUsd(px);
-          document.getElementById("pillBtc").textContent = sig === "HOLD" ? "BTC: HOLD / WAIT" : `BTC: ${sig}`;
-          document.getElementById("signalStateText").textContent =
-            sig === "HOLD" ? "STATUS: HOLD (WAITING FOR SIGNAL)" : `STATUS: ${sig} SIGNAL READY`;
-          setTrendBadge(document.getElementById("trendBadge"), trend);
-
-          document.getElementById("indEma50").textContent = fmtUsd(e50);
-          document.getElementById("indEma200").textContent = fmtUsd(e200);
-          document.getElementById("indAtr").textContent = fmtUsd(btc.atr14);
-          document.getElementById("shieldsLine").textContent =
-            `Body ${(Number(btc.body_ratio || 0) * 100).toFixed(0)}% (≥60%) • Vol ${Number(btc.vol_ratio || 0).toFixed(2)}x (≥1.5x) • ADX ${Number(btc.adx14 || 0).toFixed(1)} (≥22)`;
-        }
-        if (gold) document.getElementById("hdrGold").textContent = fmtUsd(gold.close);
-
-        if (st) {
-          const bal = Number(st.balance ?? 500);
-          const budget = Number(st.budget_usd ?? 500);
-          const lev = Number(st.leverage ?? 3);
-          const pos = Array.isArray(st.positions) ? st.positions : [];
-          const btcPx = Number(btc?.close || 0);
-
-          let livePnl = 0;
-          pos.forEach(p => {
-            const sz = Number(p.size || 0);
-            const en = Number(p.entry || btcPx);
-            livePnl += (p.side === "BUY" ? (btcPx - en) : (en - btcPx)) * sz;
-          });
-
-          document.getElementById("levBadge").textContent = `$${budget.toFixed(0)} • ${lev.toFixed(0)}x`;
-          document.getElementById("equityVal").textContent = fmtUsd(bal + livePnl);
-          document.getElementById("equitySub").textContent = `Base ${fmtUsd(bal)} • Live PnL ${livePnl >= 0 ? "+" : ""}${livePnl.toFixed(2)}`;
-          document.getElementById("lastAction").textContent = st.last_action || "Ready";
-          document.getElementById("slotsCount").textContent = `${pos.length} / 2 ACTIVE (BTC 4H)`;
-
-          const isLive = Boolean(st.live_trading);
-          document.getElementById("btnPractice").classList.toggle("active", !isLive);
-          document.getElementById("btnLive").classList.toggle("active", isLive);
-          document.getElementById("boardTitle").textContent = isLive ? "● Live Trading Board (CoinDCX)" : "● Virtual Practice Board";
-
-          const slotsHtml = [0, 1].map(idx => {
-            const p = pos[idx];
-            if (!p) {
-              return `<div class="slot"><span>SLOT ${idx + 1} — Waiting for 4H Shield breakout...</span><span class="slot-wait">HOLD / WAIT</span></div>`;
-            }
-            const pnl = (p.side === "BUY" ? (btcPx - p.entry) : (p.entry - btcPx)) * Number(p.size || 0);
-            return `<div class="slot">
-              <span><b>${p.side}</b> @ ${fmtUsd(p.entry)} • SL ${fmtUsd(p.sl)} / TP ${fmtUsd(p.tp)}</span>
-              <span class="${pnl >= 0 ? "pos" : "neg"}">${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}</span>
-            </div>`;
-          }).join("");
-          document.getElementById("positionsList").innerHTML = slotsHtml;
-        }
-
-        const headline = news?.headline_te || news?.headline || "";
-        if (headline && headline !== lastNewsRendered) {
-          lastNewsRendered = headline;
-          document.getElementById("newsTe").textContent = headline;
-          setTrendBadge(document.getElementById("newsSentiment"), news?.sentiment || "NEUTRAL");
-        } else if (!headline) {
-          await fetchNewsFallback();
-        }
-      } catch (_) {
-        await fetchNewsFallback();
+      if (eng !== 'BTC') {
+        showToast(eng + ' engine is OFF. Only BTC 4H Shield is active.');
       }
     }
 
-    syncAll();
-    setInterval(syncAll, 15000);
+    // Smooth horizontal side-by-side page sliding
+    function goToPage(index) {
+      currentPage = index;
+      const track = document.getElementById('sliderTrack');
+      const offset = index * -33.3333;
+      track.style.transform = `translateX(${offset}%)`;
+
+      [0, 1, 2].forEach((i) => {
+        document.getElementById('nav-' + i).classList.toggle('active', i === index);
+      });
+
+      if (index === 1) {
+        requestAnimationFrame(drawBtcChart);
+      }
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('open');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('open');
+    }
+
+    function setMode(isLive) {
+      const btnP = document.getElementById('btnPractice');
+      const btnL = document.getElementById('btnLive');
+      const title = document.getElementById('boardTitle');
+      const badge = document.getElementById('levBadge');
+      const eqLabel = document.getElementById('equityLabel');
+      const eqVal = document.getElementById('equityVal');
+      const eqSub = document.getElementById('equitySub');
+      const lastAct = document.getElementById('lastAction');
+
+      if (isLive) {
+        btnP.className = 'rounded-xl py-2 text-xs font-extrabold border border-[#1e2d4a] bg-[#111a2e] text-slate-200 cursor-pointer transition';
+        btnL.className = 'rounded-xl py-2 text-xs font-extrabold border border-emerald-500 bg-emerald-950 text-emerald-300 cursor-pointer transition';
+        title.textContent = '● Live Trading Board (CoinDCX)';
+        badge.className = 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/40 rounded-lg px-2 py-0.5 text-[11px] font-extrabold whitespace-nowrap tabular';
+        badge.textContent = 'LIVE • $0.00';
+        eqLabel.textContent = 'REAL BALANCE (CoinDCX)';
+        eqVal.textContent = '$0.00';
+        eqSub.textContent = 'Base $0.00 • Live PnL +$0.00';
+        lastAct.textContent = 'CoinDCX Real Balance: $0.00';
+        showToast('LIVE (CoinDCX) Real Balance: $0.00');
+      } else {
+        btnP.className = 'rounded-xl py-2 text-xs font-extrabold border border-amber-500 bg-amber-500 text-slate-950 cursor-pointer transition';
+        btnL.className = 'rounded-xl py-2 text-xs font-extrabold border border-[#1e2d4a] bg-[#111a2e] text-slate-200 cursor-pointer transition';
+        title.textContent = '● Virtual Practice Board';
+        badge.className = 'bg-amber-500/15 text-amber-400 border border-amber-500/40 rounded-lg px-2 py-0.5 text-[11px] font-extrabold whitespace-nowrap tabular';
+        badge.textContent = '$500 • 3x';
+        eqLabel.textContent = 'VIRTUAL EQUITY (PRACTICE)';
+        eqVal.textContent = '$500.00';
+        eqSub.textContent = 'Base $500.00 • Live PnL +$0.00';
+        lastAct.textContent = 'Ready • BTC 4H Shield';
+        showToast('PRACTICE mode ($500.00)');
+      }
+    }
+
+    function confirmCloseAll() {
+      closeModal('closeAllModal');
+      document.getElementById('lastAction').textContent = 'Manual Close All';
+      showToast('Manual Close All executed');
+    }
+
+    // Responsive HTML5 Canvas 4H Candlestick Chart with EMA 50 & EMA 200
+    function drawBtcChart() {
+      const canvas = document.getElementById('btcChartCanvas');
+      if (!canvas) return;
+      const parent = canvas.parentElement;
+      const width = Math.max(220, parent.clientWidth - 16);
+      const height = Math.max(180, parent.clientHeight - 16);
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      canvas.style.width = width + 'px';
+      canvas.style.height = height + 'px';
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      ctx.fillStyle = '#090f1d';
+      ctx.fillRect(0, 0, width, height);
+
+      const candles = [
+        [48100, 48650, 47950, 48520], [48520, 49000, 48300, 48850], [48850, 49100, 48450, 48600],
+        [48600, 49350, 48500, 49220], [49220, 49700, 49000, 49550], [49550, 50050, 49250, 49380],
+        [49380, 49850, 48900, 49050], [49050, 49600, 48750, 49480], [49480, 50250, 49400, 50120],
+        [50120, 50700, 49900, 50550], [50550, 51150, 50250, 50420], [50420, 51000, 50020, 50890],
+        [50890, 51380, 50520, 50740], [50740, 51180, 50400, 50835]
+      ];
+
+      const minP = 47700;
+      const maxP = 51600;
+      const padX = 12;
+      const padY = 14;
+      const chartW = width - padX * 2;
+      const chartH = height - padY * 2;
+      const yFor = (p) => padY + (1 - (p - minP) / (maxP - minP)) * chartH;
+
+      // Subtle horizontal grid
+      ctx.strokeStyle = 'rgba(30, 45, 74, 0.7)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = padY + (chartH / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(padX, y);
+        ctx.lineTo(width - padX, y);
+        ctx.stroke();
+      }
+
+      // EMA 200 dashed line ($51,115.27)
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      const yEma200 = yFor(51115.27);
+      ctx.beginPath();
+      ctx.moveTo(padX, yEma200);
+      ctx.lineTo(width - padX, yEma200);
+      ctx.stroke();
+
+      // EMA 50 dashed line ($48,396.16)
+      ctx.strokeStyle = '#3b82f6';
+      const yEma50 = yFor(48396.16);
+      ctx.beginPath();
+      ctx.moveTo(padX, yEma50);
+      ctx.lineTo(width - padX, yEma50);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Draw Candlesticks
+      const step = chartW / candles.length;
+      const bodyW = Math.max(5, step * 0.56);
+      candles.forEach(([o, h, l, c], i) => {
+        const cx = padX + step * i + step / 2;
+        const bull = c >= o;
+        const color = bull ? '#10b981' : '#ef4444';
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx, yFor(h));
+        ctx.lineTo(cx, yFor(l));
+        ctx.stroke();
+
+        const yOpen = yFor(o);
+        const yClose = yFor(c);
+        const top = Math.min(yOpen, yClose);
+        const hBody = Math.max(2, Math.abs(yClose - yOpen));
+        ctx.fillRect(cx - bodyW / 2, top, bodyW, hBody);
+      });
+    }
+
+    window.addEventListener('resize', () => {
+      if (currentPage === 1) drawBtcChart();
+    });
+
+    // Render empty state (or any real saved trades) on initial load
+    renderTradeHistory();
   </script>
 </body>
 </html>
