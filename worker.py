@@ -1,212 +1,67 @@
-import hashlib
-import hmac
+import datetime
 import json
 import os
-import threading
 import time
-import urllib.parse
 import urllib.request
-import xml.etree.ElementTree as ET
-from http.server import BaseHTTPRequestHandler, HTTPServer
 
-# ==============================================================================
-# 1. CONFIGURATION
-# ==============================================================================
-FIREBASE_BASE = os.getenv("FIREBASE_BASE", "https://nandu-algo-default-rtdb.firebaseio.com").rstrip("/")
 BINANCE_BASE = os.getenv("BINANCE_BASE", "https://data-api.binance.vision/api/v3/klines")
+FIREBASE_DB_URL = os.getenv(
+    "FIREBASE_DB_URL",
+    "https://rajcryptoaialgo-default-rtdb.firebaseio.com",
+).rstrip("/")
 
-COINDCX_API_KEY = os.getenv("COINDCX_API_KEY", "").strip()
-COINDCX_API_SECRET = os.getenv("COINDCX_API_SECRET", "").strip()
-COINDCX_BASE_URL = os.getenv("COINDCX_BASE_URL", "https://api.coindcx.com").rstrip("/")
-COINDCX_PROXY_URL = os.getenv("COINDCX_PROXY_URL", "").strip()
-LIVE_TRADING = os.getenv("LIVE_TRADING", "false").lower() in ("1", "true", "yes")
+CONFIG = {
+    "project": "Nandu Algo",
+    "symbol": os.getenv("SYMBOL", "BTCUSDT"),
+    "interval": os.getenv("INTERVAL", "4h"),
+    "limit": int(os.getenv("LIMIT", "1000")),
+    "budget_usd": float(os.getenv("BUDGET_USD", "500.0")),
+    "max_slots": int(os.getenv("MAX_SLOTS", "2")),
+    "leverage": float(os.getenv("LEVERAGE", "3.0")),
+    "fee_rate": float(os.getenv("FEE_RATE", "0.0006")),
+    "max_risk_pct": float(os.getenv("MAX_RISK_PCT", "5.0")),
+    "sl_atr_mult": float(os.getenv("SL_ATR_MULT", "1.0")),
+    "sl_max_pct": float(os.getenv("SL_MAX_PCT", "2.0")),
+    "step_pct": float(os.getenv("STEP_PCT", "1.0")),
+    "lock_init_pct": float(os.getenv("LOCK_INIT_PCT", "0.4")),
+    "lock_step_pct": float(os.getenv("LOCK_STEP_PCT", "0.4")),
+    "max_cap_pct": float(os.getenv("MAX_CAP_PCT", "4.0")),
+    "cap_mode": os.getenv("CAP_MODE", "LOCK_TRAIL").upper(),  # LOCK_TRAIL | HARD_CLOSE
+    "body_min_ratio": float(os.getenv("BODY_MIN_RATIO", "0.60")),
+    "vol_min_mult": float(os.getenv("VOL_MIN_MULT", "1.5")),
+    "adx_min_val": float(os.getenv("ADX_MIN_VAL", "22.0")),
+    "live_trading": os.getenv("LIVE_TRADING", "false").strip().lower() == "true",
+    "poll_seconds": int(os.getenv("POLL_SECONDS", "900")),
+    "run_once": os.getenv("RUN_ONCE", "0").strip() == "1",
+    "live_state_file": os.getenv("LIVE_STATE_FILE", "nandu_algo_live_state.json"),
+}
 
-# Engine toggles: ONLY BTC 4H Shield (Swing/Positional) is active for trading
-ENABLE_BTC_4H_TRADING = True
-ENABLE_GOLD_TRADING = False
-ENABLE_INTRA_TRADING = False
 
-BTC_SYMBOL = "BTCUSDT"
-BTC_INTERVAL = "4h"
-BTC_15M_INTERVAL = "15m"
-GOLD_SYMBOL = "PAXGUSDT"
-GOLD_INTERVAL = "1h"
-
-SCAN_INTERVAL_SEC = int(os.getenv("SCAN_INTERVAL_SEC", "60"))
-NEWS_INTERVAL_SEC = int(os.getenv("NEWS_INTERVAL_SEC", "1800"))
-ENABLE_NEWS_TRANSLATE = os.getenv("ENABLE_NEWS_TRANSLATE", "true").lower() in ("1", "true", "yes")
-
-MAX_SLOTS = 2
-BOT_BUDGET_USD = float(os.getenv("BOT_BUDGET_USD", "500.0"))
-SLOT_BUDGET_USD = BOT_BUDGET_USD / MAX_SLOTS
-LEVERAGE = float(os.getenv("LEVERAGE", "3.0"))
-MAX_RISK_PCT = float(os.getenv("MAX_RISK_PCT", "5.0"))
-FEE_RATE = float(os.getenv("FEE_RATE", "0.0006"))
-
-# Shield rules (BTC 4H Shield)
-SL_ATR_MULT = float(os.getenv("SL_ATR_MULT", "1.6"))
-TRAIL_ATR_MULT = float(os.getenv("TRAIL_ATR_MULT", "3.5"))
-BODY_MIN_RATIO = float(os.getenv("BODY_MIN_RATIO", "0.60"))
-VOL_MIN_MULT = float(os.getenv("VOL_MIN_MULT", "1.5"))
-ADX_MIN_VAL = float(os.getenv("ADX_MIN_VAL", "22.0"))
-
-MAX_CONSECUTIVE_LOSSES = int(os.getenv("MAX_CONSECUTIVE_LOSSES", "3"))
-PAUSE_SECONDS = int(os.getenv("PAUSE_SECONDS", "43200"))
-
-BULL_WORDS = [
-    "surge", "rally", "bull", "bullish", "soar", "jump", "gain", "high",
-    "record", "ath", "inflow", "etf", "approve", "adoption", "buy", "breakout",
-    "rise", "up", "boost", "growth", "profit", "support", "upgrade", "boom"
-]
-BEAR_WORDS = [
-    "crash", "drop", "bear", "bearish", "plunge", "fall", "slump", "low",
-    "outflow", "ban", "hack", "lawsuit", "sec", "sell", "dump", "decline",
-    "down", "fear", "risk", "loss", "fraud", "scam", "liquidation", "warning"
-]
-
-_TRANSLATE_CACHE = {}
-_TRANSLATE_COOLDOWN_UNTIL = {"google": 0, "mymemory": 0}
-_LAST_NEWS_TS = 0
-
-# ==============================================================================
-# 2. HTTP, FIREBASE & COINDCX FUTURES API HELPERS
-# ==============================================================================
-def fetch_json(url, timeout=15):
-    req = urllib.request.Request(url, headers={"User-Agent": "NanduAlgoRender/5.0"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+def _http_json(url, payload=None, method="GET"):
+    data = None if payload is None else json.dumps(payload).encode("utf-8")
+    headers = {"User-Agent": "NanduAlgoWorker/4.0"}
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=25) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
-def firebase_get(path):
-    try:
-        return fetch_json(f"{FIREBASE_BASE}/{path}.json")
-    except Exception as e:
-        print(f"[FB GET ERROR] {path}: {e}", flush=True)
-        return None
 
-def firebase_put(path, data):
-    try:
-        body = json.dumps(data).encode("utf-8")
-        req = urllib.request.Request(
-            f"{FIREBASE_BASE}/{path}.json",
-            data=body,
-            method="PUT",
-            headers={"Content-Type": "application/json", "User-Agent": "NanduAlgoRender/5.0"}
-        )
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            return resp.status
-    except Exception as e:
-        print(f"[FB PUT ERROR] {path}: {e}", flush=True)
-        return None
-
-def firebase_post(path, data):
-    try:
-        body = json.dumps(data).encode("utf-8")
-        req = urllib.request.Request(
-            f"{FIREBASE_BASE}/{path}.json",
-            data=body,
-            method="POST",
-            headers={"Content-Type": "application/json", "User-Agent": "NanduAlgoRender/5.0"}
-        )
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            return resp.status
-    except Exception as e:
-        print(f"[FB POST ERROR] {path}: {e}", flush=True)
-        return None
-
-def log_trade_history(pos, exit_px, pnl, reason, is_live=False):
-    now = int(time.time())
-    date_str = time.strftime("%Y-%m-%d", time.gmtime(now + 19800))
-    record = {
-        "symbol": pos.get("symbol", BTC_SYMBOL),
-        "engine": pos.get("engine", "BTC_4H_SHIELD"),
-        "side": pos.get("side", "BUY"),
-        "entry": round(float(pos.get("entry", 0.0)), 2),
-        "exit": round(float(exit_px), 2),
-        "pnl": round(float(pnl), 2),
-        "reason": reason,
-        "date": date_str,
-        "year": date_str[:4],
-        "month": date_str[:7],
-        "mode": "LIVE" if is_live else "PRACTICE",
-        "closed_at": now,
-    }
-    path = "live_trade/history" if is_live else "paper_trade/history"
-    firebase_post(path, record)
-
-def _coindcx_sign(json_body_str):
-    return hmac.new(
-        COINDCX_API_SECRET.encode("utf-8"),
-        json_body_str.encode("utf-8"),
-        hashlib.sha256
-    ).hexdigest()
-
-def get_effective_live_mode():
-    fb_live = firebase_get("config/live_trading")
-    return bool(fb_live) if fb_live is not None else LIVE_TRADING
-
-def place_coindcx_order(symbol, side, size_usd, entry_price, reduce_only=False):
-    pair = "B-PAXG_USDT" if "PAXG" in symbol else "B-BTC_USDT"
-    qty = round(max(0.001, size_usd / max(1.0, entry_price)), 3)
-
-    is_live = get_effective_live_mode()
-    if not is_live:
-        print(f"[COINDCX DRY] {side.upper()} {pair} qty={qty} (~${size_usd:.2f} @ ${entry_price:.2f}, reduce_only={reduce_only})", flush=True)
-        return None
-    if not COINDCX_API_KEY or not COINDCX_API_SECRET:
-        print("[COINDCX ERROR] Missing COINDCX_API_KEY or COINDCX_API_SECRET!", flush=True)
-        return None
-
-    payload = {
-        "timestamp": int(round(time.time() * 1000)),
-        "order": {
-            "side": side.lower(),
-            "pair": pair,
-            "order_type": "market_order",
-            "total_quantity": qty,
-            "leverage": int(LEVERAGE),
-            "notification": "no_notification",
-            "time_in_force": "immediate_or_cancel",
-            "hidden": False,
-            "post_only": False,
-        }
-    }
-    json_body = json.dumps(payload, separators=(",", ":"))
-    sig = _coindcx_sign(json_body)
-    headers = {
-        "Content-Type": "application/json",
-        "X-AUTH-APIKEY": COINDCX_API_KEY,
-        "X-AUTH-SIGNATURE": sig,
-        "User-Agent": "NanduAlgoRender/5.0",
-    }
-
-    url = f"{COINDCX_BASE_URL}/exchange/v1/derivatives/futures/orders/create"
-    req = urllib.request.Request(url, data=json_body.encode("utf-8"), method="POST", headers=headers)
-
-    try:
-        if COINDCX_PROXY_URL:
-            proxy_handler = urllib.request.ProxyHandler({"http": COINDCX_PROXY_URL, "https": COINDCX_PROXY_URL})
-            opener = urllib.request.build_opener(proxy_handler)
-            resp = opener.open(req, timeout=20)
-        else:
-            resp = urllib.request.urlopen(req, timeout=20)
-        with resp:
-            out = json.loads(resp.read().decode("utf-8"))
-            print(f"[COINDCX ORDER OK] {side.upper()} {pair} qty={qty}: {out}", flush=True)
-            return out
-    except Exception as e:
-        print(f"[COINDCX ORDER ERROR] {pair} {side}: {e}", flush=True)
-        return None
-
-# ==============================================================================
-# 3. TECHNICAL INDICATORS
-# ==============================================================================
-def fetch_klines(symbol, interval, limit=600):
+def fetch_klines(symbol, interval, limit=1000):
     url = f"{BINANCE_BASE}?symbol={symbol}&interval={interval}&limit={limit}"
-    raw = fetch_json(url, timeout=20)
+    raw = _http_json(url, method="GET")
     return [
-        {"t": int(x[0]), "o": float(x[1]), "h": float(x[2]), "l": float(x[3]), "c": float(x[4]), "v": float(x[5])}
+        {
+            "t": int(x[0]),
+            "o": float(x[1]),
+            "h": float(x[2]),
+            "l": float(x[3]),
+            "c": float(x[4]),
+            "v": float(x[5]),
+        }
         for x in raw
     ]
+
 
 def ema_series(values, period):
     out = [None] * len(values)
@@ -218,6 +73,7 @@ def ema_series(values, period):
         out[i] = values[i] * k + out[i - 1] * (1.0 - k)
     return out
 
+
 def sma_series(values, period):
     out = [None] * len(values)
     if len(values) < period:
@@ -228,6 +84,7 @@ def sma_series(values, period):
         s += values[i] - values[i - period]
         out[i] = s / period
     return out
+
 
 def atr_series(candles, period=14):
     out = [None] * len(candles)
@@ -245,6 +102,7 @@ def atr_series(candles, period=14):
     for i in range(period + 1, len(candles)):
         out[i] = (out[i - 1] * (period - 1) + trs[i]) / period
     return out
+
 
 def adx_series(candles, period=14):
     n = len(candles)
@@ -283,11 +141,36 @@ def adx_series(candles, period=14):
             adx[i] = v
     return adx
 
-# ==============================================================================
-# 4. ENGINE 1 (ACTIVE: BTC 4H SHIELD), ENGINE 2 & 3 (DISPLAY ONLY)
-# ==============================================================================
-def analyze_btc():
-    cs = fetch_klines(BTC_SYMBOL, BTC_INTERVAL, limit=600)
+
+def calc_pnl_net(pos, exit_price, fee_rate):
+    gross = (
+        (exit_price - pos["entry"]) * pos["size"]
+        if pos["side"] == "BUY"
+        else (pos["entry"] - exit_price) * pos["size"]
+    )
+    fees = (pos["entry"] + exit_price) * fee_rate * pos["size"]
+    return gross - fees
+
+
+def fmt_ts(ts_ms):
+    return datetime.datetime.fromtimestamp(ts_ms / 1000.0, tz=datetime.timezone.utc).strftime("%Y-%m-%d %H:%M")
+
+
+def load_json_safe(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def save_json_safe(path, payload):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2)
+
+
+def evaluate_locked_backtest(closed_candles, cfg):
+    cs = closed_candles
     closes = [x["c"] for x in cs]
     vols = [x["v"] for x in cs]
 
@@ -297,357 +180,325 @@ def analyze_btc():
     atrs = atr_series(cs, 14)
     adxs = adx_series(cs, 14)
 
+    budget = cfg["budget_usd"]
+    balance = budget
+    peak = budget
+    max_dd = 0.0
+    positions = []
+    trades = []
+    last_signal = None
+
     lb = 20
-    i = len(cs) - 2
-    c = cs[i]
-    prev_c = cs[i - 1]
-    atr_val = atrs[i] or 0.0
-    adx_val = adxs[i]
-    ema50_val = e50[i]
-    ema200_val = e200[i]
-    vol_ratio = (c["v"] / vma20[i]) if (vma20[i] and vma20[i] > 0) else 0.0
-    rng_candle = max(1e-9, c["h"] - c["l"])
-    body_ratio = abs(c["c"] - c["o"]) / rng_candle
+    start_idx = max(205, lb + 2)
 
-    prev_hi = max(x["h"] for x in cs[i - lb : i])
-    prev_lo = min(x["l"] for x in cs[i - lb : i])
+    for i in range(start_idx, len(cs)):
+        c = cs[i]
+        prev_c = cs[i - 1]
+        atr_val = atrs[i] or 0.0
+        ema50_val = e50[i]
+        ema200_val = e200[i]
+        adx_val = adxs[i]
+        vol_ma = vma20[i]
 
-    signal = "HOLD"
-    if ema50_val is not None and ema200_val is not None and atr_val > 0:
-        raw_sig = None
-        # Trend Filter: EMA 50 & EMA 200 alignment
-        if c["c"] > prev_hi and prev_c["c"] <= prev_hi and c["c"] > ema50_val > ema200_val:
-            raw_sig = "BUY"
-        elif c["c"] < prev_lo and prev_c["c"] >= prev_lo and c["c"] < ema50_val < ema200_val:
-            raw_sig = "SELL"
+        remaining = []
+        for p in positions:
+            side = p["side"]
+            entry = p["entry"]
 
-        if raw_sig is not None:
-            body_ok = body_ratio >= BODY_MIN_RATIO
-            vol_ok = vma20[i] is not None and c["v"] >= VOL_MIN_MULT * vma20[i]
-            adx_ok = adx_val is not None and adx_val >= ADX_MIN_VAL
-            if body_ok and vol_ok and adx_ok:
-                signal = raw_sig
-
-    entry_px = cs[-1]["c"]
-    risk_dist = SL_ATR_MULT * atr_val
-    trail_dist = TRAIL_ATR_MULT * atr_val
-    sl = round(entry_px - risk_dist, 2) if signal == "BUY" else (round(entry_px + risk_dist, 2) if signal == "SELL" else None)
-    trail_sl = round(entry_px - trail_dist, 2) if signal == "BUY" else (round(entry_px + trail_dist, 2) if signal == "SELL" else None)
-
-    payload = {
-        "symbol": BTC_SYMBOL,
-        "interval": BTC_INTERVAL,
-        "engine": "BTC_4H_SHIELD",
-        "close": round(entry_px, 2),
-        "ema50": round(ema50_val or 0.0, 2),
-        "ema200": round(ema200_val or 0.0, 2),
-        "atr14": round(atr_val, 2),
-        "adx14": round(adx_val or 0.0, 2),
-        "vol_ratio": round(vol_ratio, 2),
-        "body_ratio": round(body_ratio, 2),
-        "signal": signal,
-        "sl": sl,
-        "trail_sl": trail_sl,
-        "trail_atr_mult": TRAIL_ATR_MULT,
-        "updated_at": int(time.time()),
-    }
-    firebase_put("scanner/BTCUSDT_4h", payload)
-    return payload
-
-def analyze_gold():
-    cs = fetch_klines(GOLD_SYMBOL, GOLD_INTERVAL, limit=250)
-    closes = [x["c"] for x in cs]
-    e50 = ema_series(closes, 50)
-    e200 = ema_series(closes, 200)
-    atrs = atr_series(cs, 14)
-    i = len(cs) - 2
-    payload = {
-        "symbol": GOLD_SYMBOL,
-        "interval": GOLD_INTERVAL,
-        "engine": "GOLD_EMA_1H",
-        "close": round(cs[-1]["c"], 2),
-        "ema50": round(e50[i] or 0.0, 2),
-        "ema200": round(e200[i] or 0.0, 2),
-        "atr14": round(atrs[i] or 0.0, 2),
-        "signal": "HOLD",
-        "updated_at": int(time.time()),
-    }
-    firebase_put("scanner/PAXGUSDT_1h", payload)
-    return payload
-
-def analyze_btc_15m():
-    cs = fetch_klines(BTC_SYMBOL, BTC_15M_INTERVAL, limit=250)
-    closes = [x["c"] for x in cs]
-    e50 = ema_series(closes, 50)
-    e200 = ema_series(closes, 200)
-    atrs = atr_series(cs, 14)
-    i = len(cs) - 2
-    payload = {
-        "symbol": "BTCUSDT_15M",
-        "interval": BTC_15M_INTERVAL,
-        "engine": "BTC_15M_E200",
-        "close": round(cs[-1]["c"], 2),
-        "ema50": round(e50[i] or 0.0, 2),
-        "ema200": round(e200[i] or 0.0, 2),
-        "atr14": round(atrs[i] or 0.0, 2),
-        "signal": "HOLD",
-        "updated_at": int(time.time()),
-    }
-    firebase_put("scanner/BTCUSDT_15m", payload)
-    return payload
-
-# ==============================================================================
-# 5. TRADING ENGINE (CLEAN 1-STRATEGY EXECUTION + TRAILING SL)
-# ==============================================================================
-def _calc_pnl_net(pos, exit_price):
-    gross = (exit_price - pos["entry"]) * pos["size"] if pos["side"] == "BUY" else (pos["entry"] - exit_price) * pos["size"]
-    fees = (pos["entry"] + exit_price) * FEE_RATE * pos["size"]
-    return gross - fees
-
-def update_bot(btc, gold):
-    now = int(time.time())
-    is_live = get_effective_live_mode()
-    state_path = "live_trade/state" if is_live else "paper_trade/state"
-    default_budget = 0.0 if is_live else BOT_BUDGET_USD
-
-    state = firebase_get(state_path) or {}
-    balance = float(state.get("balance", default_budget))
-    positions = state.get("positions", [])
-    if not isinstance(positions, list):
-        positions = []
-    streak_losses = int(state.get("consecutive_losses", 0))
-    paused_until = int(state.get("paused_until", 0))
-    last_action = state.get("last_action", "Initialized")
-
-    prices = {BTC_SYMBOL: btc["close"], GOLD_SYMBOL: gold["close"]}
-    atr_now = float(btc.get("atr14") or 0.0)
-    remaining = []
-
-    for p in positions:
-        sym = p.get("symbol", BTC_SYMBOL)
-        cur = float(prices.get(sym, p["entry"]))
-        side = p["side"]
-        sl = p.get("sl")
-        trail_sl = p.get("trail_sl")
-
-        # Update trailing stop loss using 3.5x ATR
-        if atr_now > 0:
-            trail_dist = TRAIL_ATR_MULT * atr_now
             if side == "BUY":
-                candidate = round(cur - trail_dist, 2)
-                trail_sl = max(trail_sl, candidate) if trail_sl is not None else candidate
+                fav_pct = (c["h"] - entry) / entry * 100.0
+                steps_reached = int(fav_pct // cfg["step_pct"])
+                if steps_reached >= 1 and steps_reached > p["step_level"]:
+                    p["step_level"] = steps_reached
+                    lock_pct = (
+                        cfg["lock_init_pct"]
+                        if steps_reached == 1
+                        else min(cfg["max_cap_pct"] - cfg["lock_step_pct"], fav_pct - cfg["lock_step_pct"])
+                    )
+                    p["sl"] = max(p["sl"], entry * (1.0 + lock_pct / 100.0))
+
+                if fav_pct >= cfg["max_cap_pct"]:
+                    if cfg["cap_mode"] == "LOCK_TRAIL":
+                        cap_sl = entry * (1.0 + (cfg["max_cap_pct"] - cfg["lock_step_pct"]) / 100.0)
+                        p["sl"] = max(p["sl"], cap_sl)
+                    else:
+                        exit_px = entry * (1.0 + cfg["max_cap_pct"] / 100.0)
+                        pnl = calc_pnl_net(p, exit_px, cfg["fee_rate"])
+                        balance += pnl
+                        trades.append({
+                            "side": side,
+                            "entry_time": p["entry_time"],
+                            "exit_time": fmt_ts(c["t"]),
+                            "entry": round(entry, 2),
+                            "exit": round(exit_px, 2),
+                            "pnl": round(pnl, 2),
+                            "reason": "CAP_1_TO_4",
+                        })
+                        continue
+
+                hit_sl = c["l"] <= p["sl"]
+                worst_px = min(p["sl"], c["c"])
             else:
-                candidate = round(cur + trail_dist, 2)
-                trail_sl = min(trail_sl, candidate) if trail_sl is not None else candidate
-            p["trail_sl"] = trail_sl
+                fav_pct = (entry - c["l"]) / entry * 100.0
+                steps_reached = int(fav_pct // cfg["step_pct"])
+                if steps_reached >= 1 and steps_reached > p["step_level"]:
+                    p["step_level"] = steps_reached
+                    lock_pct = (
+                        cfg["lock_init_pct"]
+                        if steps_reached == 1
+                        else min(cfg["max_cap_pct"] - cfg["lock_step_pct"], fav_pct - cfg["lock_step_pct"])
+                    )
+                    p["sl"] = min(p["sl"], entry * (1.0 - lock_pct / 100.0))
 
-        hit_sl = (side == "BUY" and sl and cur <= sl) or (side == "SELL" and sl and cur >= sl)
-        hit_trail = (side == "BUY" and trail_sl and cur <= trail_sl) or (side == "SELL" and trail_sl and cur >= trail_sl)
+                if fav_pct >= cfg["max_cap_pct"]:
+                    if cfg["cap_mode"] == "LOCK_TRAIL":
+                        cap_sl = entry * (1.0 - (cfg["max_cap_pct"] - cfg["lock_step_pct"]) / 100.0)
+                        p["sl"] = min(p["sl"], cap_sl)
+                    else:
+                        exit_px = entry * (1.0 - cfg["max_cap_pct"] / 100.0)
+                        pnl = calc_pnl_net(p, exit_px, cfg["fee_rate"])
+                        balance += pnl
+                        trades.append({
+                            "side": side,
+                            "entry_time": p["entry_time"],
+                            "exit_time": fmt_ts(c["t"]),
+                            "entry": round(entry, 2),
+                            "exit": round(exit_px, 2),
+                            "pnl": round(pnl, 2),
+                            "reason": "CAP_1_TO_4",
+                        })
+                        continue
 
-        risk_base = BOT_BUDGET_USD if not is_live else max(balance, 0.0)
-        max_loss_usd = -(risk_base * (MAX_RISK_PCT / 100.0)) if risk_base > 0 else -1e9
-        live_net_pnl = _calc_pnl_net(p, cur)
-        hit_max_loss = (risk_base > 0) and (live_net_pnl <= max_loss_usd)
+                hit_sl = c["h"] >= p["sl"]
+                worst_px = max(p["sl"], c["c"])
 
-        if hit_sl or hit_trail or hit_max_loss:
-            exit_px = float(cur if hit_max_loss else (trail_sl if hit_trail else sl))
-            pnl = _calc_pnl_net(p, exit_px)
+            max_loss_usd = -(budget * (cfg["max_risk_pct"] / 100.0))
+            live_pnl = calc_pnl_net(p, c["c"], cfg["fee_rate"])
+            hit_hard = live_pnl <= max_loss_usd
+
+            if hit_sl or hit_hard:
+                exit_px = worst_px if hit_hard else p["sl"]
+                pnl = calc_pnl_net(p, exit_px, cfg["fee_rate"])
+                balance += pnl
+                reason = "HARD_SL" if hit_hard else (f"STEP_{p['step_level']}_TRAIL" if p["step_level"] > 0 else "SL")
+                trades.append({
+                    "side": side,
+                    "entry_time": p["entry_time"],
+                    "exit_time": fmt_ts(c["t"]),
+                    "entry": round(entry, 2),
+                    "exit": round(exit_px, 2),
+                    "pnl": round(pnl, 2),
+                    "reason": reason,
+                })
+            else:
+                remaining.append(p)
+        positions = remaining
+
+        if ema50_val is not None and ema200_val is not None and atr_val > 0 and vol_ma and vol_ma > 0:
+            prev_hi = max(x["h"] for x in cs[i - lb : i])
+            prev_lo = min(x["l"] for x in cs[i - lb : i])
+            rng_c = max(1e-9, c["h"] - c["l"])
+            body_ratio = abs(c["c"] - c["o"]) / rng_c
+            vol_ratio = c["v"] / vol_ma
+
+            sig = None
+            if c["c"] > prev_hi and prev_c["c"] <= prev_hi and c["c"] > ema50_val > ema200_val:
+                sig = "BUY"
+            elif c["c"] < prev_lo and prev_c["c"] >= prev_lo and c["c"] < ema50_val < ema200_val:
+                sig = "SELL"
+
+            if sig and body_ratio >= cfg["body_min_ratio"] and vol_ratio >= cfg["vol_min_mult"] and (adx_val or 0.0) >= cfg["adx_min_val"]:
+                last_signal = {"side": sig, "time": fmt_ts(c["t"]), "price": round(c["c"], 2)}
+                if len(positions) < cfg["max_slots"] and balance > 0:
+                    entry = c["c"]
+                    margin = balance / cfg["max_slots"]
+                    notional = margin * cfg["leverage"]
+                    size = notional / entry
+                    risk_dist = min(cfg["sl_atr_mult"] * atr_val, entry * (cfg["sl_max_pct"] / 100.0))
+                    sl = entry - risk_dist if sig == "BUY" else entry + risk_dist
+                    positions.append({
+                        "side": sig,
+                        "entry": entry,
+                        "entry_time": fmt_ts(c["t"]),
+                        "size": size,
+                        "sl": sl,
+                        "step_level": 0,
+                    })
+
+        unrealized = sum(calc_pnl_net(p, c["c"], cfg["fee_rate"]) for p in positions)
+        eq = balance + unrealized
+        if eq > peak:
+            peak = eq
+        dd = peak - eq
+        if dd > max_dd:
+            max_dd = dd
+
+    last_c = cs[-1]
+    last_e50 = e50[-1]
+    last_e200 = e200[-1]
+    last_atr = atrs[-1] or 0.0
+    last_adx = adxs[-1] or 0.0
+    last_vma = vma20[-1] or 1.0
+    last_rng = max(1e-9, last_c["h"] - last_c["l"])
+    last_body_pct = round(abs(last_c["c"] - last_c["o"]) / last_rng * 100.0, 1)
+    last_vol_x = round(last_c["v"] / last_vma, 2)
+    trend = "BULLISH" if (last_e50 and last_e200 and last_e50 > last_e200) else "BEARISH"
+
+    wins = sum(1 for t in trades if t["pnl"] > 0)
+    total = len(trades)
+    win_rate = (wins / total * 100.0) if total else 0.0
+    net_pnl = balance - budget
+    gross_win = sum(t["pnl"] for t in trades if t["pnl"] > 0)
+    gross_loss = abs(sum(t["pnl"] for t in trades if t["pnl"] <= 0))
+    pf = (gross_win / gross_loss) if gross_loss > 0 else 99.0
+
+    return {
+        "project": cfg["project"],
+        "symbol": cfg["symbol"],
+        "interval": cfg["interval"],
+        "leverage": cfg["leverage"],
+        "live_trading": cfg["live_trading"],
+        "cap_mode": cfg["cap_mode"],
+        "closed_bar_time": fmt_ts(last_c["t"]),
+        "price": round(last_c["c"], 2),
+        "trend": trend,
+        "ema50": round(last_e50 or 0.0, 2),
+        "ema200": round(last_e200 or 0.0, 2),
+        "atr14": round(last_atr, 2),
+        "adx14": round(last_adx, 2),
+        "body_pct": last_body_pct,
+        "vol_ratio": last_vol_x,
+        "trades": total,
+        "wins": wins,
+        "win_rate_pct": round(win_rate, 2),
+        "profit_factor": round(pf, 2),
+        "start_usd": budget,
+        "final_usd": round(balance, 2),
+        "net_pnl_usd": round(net_pnl, 2),
+        "max_dd_usd": round(max_dd, 2),
+        "open_positions_bt": len(positions),
+        "last_signal": last_signal,
+        "last_event": "WORKER_LOCKED_4H_SYNC",
+        "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "trade_log": trades,
+    }
+
+
+def update_forward_state(closed_candle, cfg):
+    prev = load_json_safe(cfg["live_state_file"]) or {
+        "balance_usd": cfg["budget_usd"],
+        "peak_usd": cfg["budget_usd"],
+        "max_dd_usd": 0.0,
+        "last_bar_t": 0,
+        "positions": [],
+        "trades": [],
+    }
+    if closed_candle["t"] <= prev.get("last_bar_t", 0):
+        return prev
+
+    balance = float(prev.get("balance_usd", cfg["budget_usd"]))
+    peak = float(prev.get("peak_usd", balance))
+    max_dd = float(prev.get("max_dd_usd", 0.0))
+    positions = list(prev.get("positions", []))
+    trades = list(prev.get("trades", []))
+
+    remaining = []
+    for p in positions:
+        entry = float(p["entry"])
+        side = p["side"]
+        if side == "BUY":
+            fav_pct = (closed_candle["h"] - entry) / entry * 100.0
+            steps = int(fav_pct // cfg["step_pct"])
+            if steps >= 1 and steps > int(p.get("step_level", 0)):
+                p["step_level"] = steps
+                lock_pct = cfg["lock_init_pct"] if steps == 1 else min(cfg["max_cap_pct"] - cfg["lock_step_pct"], fav_pct - cfg["lock_step_pct"])
+                p["sl"] = max(float(p["sl"]), entry * (1.0 + lock_pct / 100.0))
+            if fav_pct >= cfg["max_cap_pct"] and cfg["cap_mode"] == "LOCK_TRAIL":
+                p["sl"] = max(float(p["sl"]), entry * (1.0 + (cfg["max_cap_pct"] - cfg["lock_step_pct"]) / 100.0))
+            hit_sl = closed_candle["l"] <= float(p["sl"])
+        else:
+            fav_pct = (entry - closed_candle["l"]) / entry * 100.0
+            steps = int(fav_pct // cfg["step_pct"])
+            if steps >= 1 and steps > int(p.get("step_level", 0)):
+                p["step_level"] = steps
+                lock_pct = cfg["lock_init_pct"] if steps == 1 else min(cfg["max_cap_pct"] - cfg["lock_step_pct"], fav_pct - cfg["lock_step_pct"])
+                p["sl"] = min(float(p["sl"]), entry * (1.0 - lock_pct / 100.0))
+            if fav_pct >= cfg["max_cap_pct"] and cfg["cap_mode"] == "LOCK_TRAIL":
+                p["sl"] = min(float(p["sl"]), entry * (1.0 - (cfg["max_cap_pct"] - cfg["lock_step_pct"]) / 100.0))
+            hit_sl = closed_candle["h"] >= float(p["sl"])
+
+        if hit_sl:
+            exit_px = float(p["sl"])
+            pnl = calc_pnl_net(p, exit_px, cfg["fee_rate"])
             balance += pnl
-            close_side = "SELL" if side == "BUY" else "BUY"
-            place_coindcx_order(sym, close_side, float(p.get("notional_usd", 0.0)), exit_px, reduce_only=True)
-            reason = f"{MAX_RISK_PCT:.0f}% Hard SL" if hit_max_loss else ("Trail SL Hit" if hit_trail else "SL Hit")
-            log_trade_history(p, exit_px, pnl, reason, is_live=is_live)
-
-            if pnl < 0:
-                streak_losses += 1
-                if streak_losses >= MAX_CONSECUTIVE_LOSSES:
-                    paused_until = now + PAUSE_SECONDS
-            else:
-                streak_losses = 0
-            last_action = f"{sym} {side} {reason} ({pnl:+.2f})"
+            trades.append({
+                "side": side,
+                "entry_time": p["entry_time"],
+                "exit_time": fmt_ts(closed_candle["t"]),
+                "entry": round(entry, 2),
+                "exit": round(exit_px, 2),
+                "pnl": round(pnl, 2),
+                "reason": f"STEP_{p.get('step_level', 0)}_TRAIL" if p.get("step_level", 0) > 0 else "SL",
+            })
         else:
             remaining.append(p)
 
-    positions = remaining
+    unrealized = sum(calc_pnl_net(p, closed_candle["c"], cfg["fee_rate"]) for p in remaining)
+    eq = balance + unrealized
+    if eq > peak:
+        peak = eq
+    max_dd = max(max_dd, peak - eq)
 
-    if now >= paused_until and ENABLE_BTC_4H_TRADING and (not is_live or balance > 0):
-        sig = btc.get("signal", "HOLD")
-        if sig in ("BUY", "SELL") and not any(p.get("symbol") == BTC_SYMBOL for p in positions) and len(positions) < MAX_SLOTS:
-            entry = float(btc["close"])
-            budget_ref = BOT_BUDGET_USD if not is_live else balance
-            margin_usd = min(budget_ref / MAX_SLOTS, max(0.0, balance / MAX_SLOTS))
-            notional_usd = margin_usd * LEVERAGE
-            size = notional_usd / entry if entry > 0 and notional_usd > 0 else 0.0
-            if size > 0:
-                positions.append({
-                    "symbol": BTC_SYMBOL,
-                    "engine": "BTC_4H_SHIELD",
-                    "side": sig,
-                    "leverage": LEVERAGE,
-                    "entry": entry,
-                    "size": size,
-                    "margin_usd": round(margin_usd, 2),
-                    "notional_usd": round(notional_usd, 2),
-                    "sl": btc["sl"],
-                    "trail_sl": btc["trail_sl"],
-                    "opened_at": now,
-                })
-                place_coindcx_order(BTC_SYMBOL, sig, notional_usd, entry, reduce_only=False)
-                last_action = f"OPEN {BTC_SYMBOL} {sig} @ ${entry:.2f} ({LEVERAGE:.0f}x)"
+    state = {
+        "balance_usd": round(balance, 2),
+        "peak_usd": round(peak, 2),
+        "max_dd_usd": round(max_dd, 2),
+        "last_bar_t": closed_candle["t"],
+        "positions": remaining,
+        "trades": trades,
+    }
+    save_json_safe(cfg["live_state_file"], state)
+    return state
 
-    firebase_put(state_path, {
-        "budget_usd": default_budget,
-        "leverage": LEVERAGE,
-        "balance": round(balance, 2),
-        "positions": positions,
-        "consecutive_losses": streak_losses,
-        "paused_until": paused_until,
-        "dry_run": not is_live,
-        "live_trading": is_live,
-        "broker": "CoinDCX",
-        "last_action": last_action,
-        "updated_at": now,
-    })
-    return is_live
 
-# ==============================================================================
-# 6. TELUGU LIVE NEWS SENTIMENT
-# ==============================================================================
-def translate_to_telugu(text):
-    if not text:
-        return ""
-    clean_text = text.split(" - ")[0].strip() if " - " in text else text.strip()
-    if not ENABLE_NEWS_TRANSLATE:
-        return clean_text
-    if clean_text in _TRANSLATE_CACHE:
-        return _TRANSLATE_CACHE[clean_text]
-    now = int(time.time())
-    if now >= _TRANSLATE_COOLDOWN_UNTIL["google"]:
+def sync_state(bt_report, fwd_state, cfg):
+    save_json_safe("nandu_algo_bt_report.json", bt_report)
+
+    combined = dict(bt_report)
+    combined["forward_test"] = {
+        "balance_usd": fwd_state.get("balance_usd", cfg["budget_usd"]),
+        "max_dd_usd": fwd_state.get("max_dd_usd", 0.0),
+        "open_positions": len(fwd_state.get("positions", [])),
+        "trades_count": len(fwd_state.get("trades", [])),
+        "last_bar_time": fmt_ts(fwd_state["last_bar_t"]) if fwd_state.get("last_bar_t") else None,
+    }
+
+    if FIREBASE_DB_URL:
         try:
-            q = urllib.parse.quote(clean_text)
-            url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=te&dt=t&q={q}"
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=10) as r:
-                res = json.loads(r.read().decode("utf-8"))
-            translated = "".join(part[0] for part in res[0] if part and part[0]).strip()
-            if translated and translated != clean_text:
-                _TRANSLATE_CACHE[clean_text] = translated
-                return translated
-        except Exception as e:
-            if "429" in str(e):
-                _TRANSLATE_COOLDOWN_UNTIL["google"] = now + 1800
-    return clean_text
+            _http_json(f"{FIREBASE_DB_URL}/paper_trade/state.json", payload=combined, method="PUT")
+            _http_json(f"{FIREBASE_DB_URL}/paper_trade/live_state.json", payload=fwd_state, method="PUT")
+        except Exception as exc:
+            print(f"FIREBASE_SYNC_ERR: {exc}")
 
-def fetch_rss_sentiment(rss_url, fb_path):
-    try:
-        req = urllib.request.Request(rss_url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=15) as r:
-            xml_data = r.read()
-        root = ET.fromstring(xml_data)
-        items = root.findall(".//item")[:10]
-        titles = [item.findtext("title", "").strip() for item in items if item.findtext("title")]
-        if not titles:
-            return
-        bull = sum(1 for t in titles if any(w in t.lower() for w in BULL_WORDS))
-        bear = sum(1 for t in titles if any(w in t.lower() for w in BEAR_WORDS))
-        sentiment = "BULLISH" if bull > bear else "BEARISH" if bear > bull else "NEUTRAL"
-        top_headline = titles[0]
-        firebase_put(fb_path, {
-            "sentiment": sentiment,
-            "headline": top_headline,
-            "headline_te": translate_to_telugu(top_headline),
-            "updated_at": int(time.time()),
-        })
-    except Exception as e:
-        print(f"[NEWS ERROR] {fb_path}: {e}", flush=True)
 
-# ==============================================================================
-# 7. MAIN WORKER LOOP & RENDER HTTP SERVER
-# ==============================================================================
-def worker_loop():
-    global _LAST_NEWS_TS
+def run_worker():
     while True:
         try:
-            btc = analyze_btc()
-            gold = analyze_gold()
-            analyze_btc_15m()
-            is_live = update_bot(btc, gold)
-
-            now = time.time()
-            if now - _LAST_NEWS_TS >= NEWS_INTERVAL_SEC:
-                fetch_rss_sentiment("https://cointelegraph.com/rss/tag/bitcoin", "news/latest")
-                _LAST_NEWS_TS = now
-
+            raw_cs = fetch_klines(CONFIG["symbol"], CONFIG["interval"], CONFIG["limit"])
+            closed_cs = raw_cs[:-1] if len(raw_cs) > 210 else raw_cs
+            bt_report = evaluate_locked_backtest(closed_cs, CONFIG)
+            fwd_state = update_forward_state(closed_cs[-1], CONFIG)
+            sync_state(bt_report, fwd_state, CONFIG)
             print(
-                f"[SYNC OK] BTC4H:${btc['close']} ({btc['signal']}) | "
-                f"ADX:{btc['adx14']} VOL:{btc['vol_ratio']}x BODY:{btc['body_ratio']*100:.0f}% | "
-                f"LEV={LEVERAGE}x | LIVE={is_live}",
-                flush=True
+                f"WORKER_OK | LIVE={CONFIG['live_trading']} | CAP={CONFIG['cap_mode']} | "
+                f"BT_PNL={bt_report['net_pnl_usd']:+.2f} | FWD_BAL=${fwd_state['balance_usd']:.2f}"
             )
-        except Exception as e:
-            print(f"[LOOP ERROR] {e}", flush=True)
-        time.sleep(SCAN_INTERVAL_SEC)
+        except Exception as exc:
+            print(f"WORKER_ERR: {exc}")
+        if CONFIG["run_once"]:
+            break
+        time.sleep(CONFIG["poll_seconds"])
 
-class DashboardHandler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        try:
-            base_dir = os.path.dirname(os.path.abspath(__file__))
-            req_path = self.path.split("?", 1)[0]
-
-            if req_path == "/manifest.json":
-                p = os.path.join(base_dir, "manifest.json")
-                if os.path.exists(p):
-                    with open(p, "rb") as f:
-                        content = f.read()
-                    self.send_response(200)
-                    self.send_header("Content-Type", "application/manifest+json; charset=utf-8")
-                    self.end_headers()
-                    self.wfile.write(content)
-                else:
-                    self.send_response(404)
-                    self.end_headers()
-                return
-
-            if req_path == "/avatar.jpg":
-                for fname, ctype in [("avatar.jpg", "image/jpeg"), ("avatar.jpeg", "image/jpeg"), ("avatar.png", "image/png")]:
-                    img_path = os.path.join(base_dir, fname)
-                    if os.path.exists(img_path):
-                        with open(img_path, "rb") as f:
-                            content = f.read()
-                        self.send_response(200)
-                        self.send_header("Content-Type", ctype)
-                        self.end_headers()
-                        self.wfile.write(content)
-                        return
-                self.send_response(404)
-                self.end_headers()
-                return
-
-            html_path = os.path.join(base_dir, "index.html")
-            if os.path.exists(html_path):
-                with open(html_path, "rb") as f:
-                    content = f.read()
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.end_headers()
-                self.wfile.write(content)
-            else:
-                self.send_response(200)
-                self.send_header("Content-Type", "text/plain")
-                self.end_headers()
-                self.wfile.write(b"Nandu Algo Worker OK")
-        except Exception as e:
-            self.send_response(500)
-            self.end_headers()
-            self.wfile.write(str(e).encode("utf-8"))
-
-    def log_message(self, format, *args):
-        return
 
 if __name__ == "__main__":
-    t = threading.Thread(target=worker_loop, daemon=True)
-    t.start()
-    port = int(os.environ.get("PORT", 10000))
-    print(f"Starting Nandu Algo Worker (ONLY BTC 4H Shield) on port {port}...", flush=True)
-    server = HTTPServer(("0.0.0.0", port), DashboardHandler)
-    server.serve_forever()
+    run_worker()
