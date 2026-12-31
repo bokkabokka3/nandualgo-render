@@ -43,6 +43,13 @@ LEVERAGE = float(os.getenv("LEVERAGE", "3.0"))
 MAX_RISK_PCT = float(os.getenv("MAX_RISK_PCT", "5.0"))
 FEE_RATE = float(os.getenv("FEE_RATE", "0.0006"))
 
+# Shield rules (BTC 4H Shield)
+SL_ATR_MULT = float(os.getenv("SL_ATR_MULT", "1.6"))
+TRAIL_ATR_MULT = float(os.getenv("TRAIL_ATR_MULT", "3.5"))
+BODY_MIN_RATIO = float(os.getenv("BODY_MIN_RATIO", "0.60"))
+VOL_MIN_MULT = float(os.getenv("VOL_MIN_MULT", "1.5"))
+ADX_MIN_VAL = float(os.getenv("ADX_MIN_VAL", "22.0"))
+
 MAX_CONSECUTIVE_LOSSES = int(os.getenv("MAX_CONSECUTIVE_LOSSES", "3"))
 PAUSE_SECONDS = int(os.getenv("PAUSE_SECONDS", "43200"))
 
@@ -133,13 +140,15 @@ def _coindcx_sign(json_body_str):
         hashlib.sha256
     ).hexdigest()
 
+def get_effective_live_mode():
+    fb_live = firebase_get("config/live_trading")
+    return bool(fb_live) if fb_live is not None else LIVE_TRADING
+
 def place_coindcx_order(symbol, side, size_usd, entry_price, reduce_only=False):
     pair = "B-PAXG_USDT" if "PAXG" in symbol else "B-BTC_USDT"
     qty = round(max(0.001, size_usd / max(1.0, entry_price)), 3)
 
-    fb_live = firebase_get("config/live_trading")
-    is_live = bool(fb_live) if fb_live is not None else LIVE_TRADING
-
+    is_live = get_effective_live_mode()
     if not is_live:
         print(f"[COINDCX DRY] {side.upper()} {pair} qty={qty} (~${size_usd:.2f} @ ${entry_price:.2f}, reduce_only={reduce_only})", flush=True)
         return None
@@ -294,6 +303,8 @@ def analyze_btc():
     prev_c = cs[i - 1]
     atr_val = atrs[i] or 0.0
     adx_val = adxs[i]
+    ema50_val = e50[i]
+    ema200_val = e200[i]
     vol_ratio = (c["v"] / vma20[i]) if (vma20[i] and vma20[i] > 0) else 0.0
     rng_candle = max(1e-9, c["h"] - c["l"])
     body_ratio = abs(c["c"] - c["o"]) / rng_candle
@@ -302,39 +313,42 @@ def analyze_btc():
     prev_lo = min(x["l"] for x in cs[i - lb : i])
 
     signal = "HOLD"
-    if e200[i] is not None and atr_val > 0:
+    if ema50_val is not None and ema200_val is not None and atr_val > 0:
         raw_sig = None
-        if c["c"] > prev_hi and prev_c["c"] <= prev_hi and c["c"] > e200[i]:
+        # Trend Filter: EMA 50 & EMA 200 alignment
+        if c["c"] > prev_hi and prev_c["c"] <= prev_hi and c["c"] > ema50_val > ema200_val:
             raw_sig = "BUY"
-        elif c["c"] < prev_lo and prev_c["c"] >= prev_lo and c["c"] < e200[i]:
+        elif c["c"] < prev_lo and prev_c["c"] >= prev_lo and c["c"] < ema50_val < ema200_val:
             raw_sig = "SELL"
 
         if raw_sig is not None:
-            body_ok = body_ratio >= 0.60
-            vol_ok = vma20[i] is not None and c["v"] >= 1.5 * vma20[i]
-            adx_ok = adx_val is not None and adx_val >= 22.0
+            body_ok = body_ratio >= BODY_MIN_RATIO
+            vol_ok = vma20[i] is not None and c["v"] >= VOL_MIN_MULT * vma20[i]
+            adx_ok = adx_val is not None and adx_val >= ADX_MIN_VAL
             if body_ok and vol_ok and adx_ok:
                 signal = raw_sig
 
     entry_px = cs[-1]["c"]
-    risk_dist = 1.6 * atr_val
+    risk_dist = SL_ATR_MULT * atr_val
+    trail_dist = TRAIL_ATR_MULT * atr_val
     sl = round(entry_px - risk_dist, 2) if signal == "BUY" else (round(entry_px + risk_dist, 2) if signal == "SELL" else None)
-    tp = round(entry_px + 2.5 * risk_dist, 2) if signal == "BUY" else (round(entry_px - 2.5 * risk_dist, 2) if signal == "SELL" else None)
+    trail_sl = round(entry_px - trail_dist, 2) if signal == "BUY" else (round(entry_px + trail_dist, 2) if signal == "SELL" else None)
 
     payload = {
         "symbol": BTC_SYMBOL,
         "interval": BTC_INTERVAL,
         "engine": "BTC_4H_SHIELD",
         "close": round(entry_px, 2),
-        "ema50": round(e50[i] or 0.0, 2),
-        "ema200": round(e200[i] or 0.0, 2),
+        "ema50": round(ema50_val or 0.0, 2),
+        "ema200": round(ema200_val or 0.0, 2),
         "atr14": round(atr_val, 2),
         "adx14": round(adx_val or 0.0, 2),
         "vol_ratio": round(vol_ratio, 2),
         "body_ratio": round(body_ratio, 2),
         "signal": signal,
         "sl": sl,
-        "tp": tp,
+        "trail_sl": trail_sl,
+        "trail_atr_mult": TRAIL_ATR_MULT,
         "updated_at": int(time.time()),
     }
     firebase_put("scanner/BTCUSDT_4h", payload)
@@ -383,7 +397,7 @@ def analyze_btc_15m():
     return payload
 
 # ==============================================================================
-# 5. TRADING ENGINE (CLEAN 1-STRATEGY EXECUTION)
+# 5. TRADING ENGINE (CLEAN 1-STRATEGY EXECUTION + TRAILING SL)
 # ==============================================================================
 def _calc_pnl_net(pos, exit_price):
     gross = (exit_price - pos["entry"]) * pos["size"] if pos["side"] == "BUY" else (pos["entry"] - exit_price) * pos["size"]
@@ -392,8 +406,12 @@ def _calc_pnl_net(pos, exit_price):
 
 def update_bot(btc, gold):
     now = int(time.time())
-    state = firebase_get("paper_trade/state") or {}
-    balance = float(state.get("balance", BOT_BUDGET_USD))
+    is_live = get_effective_live_mode()
+    state_path = "live_trade/state" if is_live else "paper_trade/state"
+    default_budget = 0.0 if is_live else BOT_BUDGET_USD
+
+    state = firebase_get(state_path) or {}
+    balance = float(state.get("balance", default_budget))
     positions = state.get("positions", [])
     if not isinstance(positions, list):
         positions = []
@@ -401,10 +419,8 @@ def update_bot(btc, gold):
     paused_until = int(state.get("paused_until", 0))
     last_action = state.get("last_action", "Initialized")
 
-    fb_live = firebase_get("config/live_trading")
-    is_live = bool(fb_live) if fb_live is not None else LIVE_TRADING
-
     prices = {BTC_SYMBOL: btc["close"], GOLD_SYMBOL: gold["close"]}
+    atr_now = float(btc.get("atr14") or 0.0)
     remaining = []
 
     for p in positions:
@@ -412,22 +428,34 @@ def update_bot(btc, gold):
         cur = float(prices.get(sym, p["entry"]))
         side = p["side"]
         sl = p.get("sl")
-        tp = p.get("tp")
+        trail_sl = p.get("trail_sl")
+
+        # Update trailing stop loss using 3.5x ATR
+        if atr_now > 0:
+            trail_dist = TRAIL_ATR_MULT * atr_now
+            if side == "BUY":
+                candidate = round(cur - trail_dist, 2)
+                trail_sl = max(trail_sl, candidate) if trail_sl is not None else candidate
+            else:
+                candidate = round(cur + trail_dist, 2)
+                trail_sl = min(trail_sl, candidate) if trail_sl is not None else candidate
+            p["trail_sl"] = trail_sl
 
         hit_sl = (side == "BUY" and sl and cur <= sl) or (side == "SELL" and sl and cur >= sl)
-        hit_tp = (side == "BUY" and tp and cur >= tp) or (side == "SELL" and tp and cur <= tp)
+        hit_trail = (side == "BUY" and trail_sl and cur <= trail_sl) or (side == "SELL" and trail_sl and cur >= trail_sl)
 
-        max_loss_usd = -(BOT_BUDGET_USD * (MAX_RISK_PCT / 100.0))
+        risk_base = BOT_BUDGET_USD if not is_live else max(balance, 0.0)
+        max_loss_usd = -(risk_base * (MAX_RISK_PCT / 100.0)) if risk_base > 0 else -1e9
         live_net_pnl = _calc_pnl_net(p, cur)
-        hit_max_loss = live_net_pnl <= max_loss_usd
+        hit_max_loss = (risk_base > 0) and (live_net_pnl <= max_loss_usd)
 
-        if hit_sl or hit_tp or hit_max_loss:
-            exit_px = float(cur if hit_max_loss else (sl if hit_sl else tp))
+        if hit_sl or hit_trail or hit_max_loss:
+            exit_px = float(cur if hit_max_loss else (trail_sl if hit_trail else sl))
             pnl = _calc_pnl_net(p, exit_px)
             balance += pnl
             close_side = "SELL" if side == "BUY" else "BUY"
             place_coindcx_order(sym, close_side, float(p.get("notional_usd", 0.0)), exit_px, reduce_only=True)
-            reason = f"{MAX_RISK_PCT:.0f}% Hard SL" if hit_max_loss else ("TP Hit" if hit_tp else "SL Hit")
+            reason = f"{MAX_RISK_PCT:.0f}% Hard SL" if hit_max_loss else ("Trail SL Hit" if hit_trail else "SL Hit")
             log_trade_history(p, exit_px, pnl, reason, is_live=is_live)
 
             if pnl < 0:
@@ -442,31 +470,33 @@ def update_bot(btc, gold):
 
     positions = remaining
 
-    if now >= paused_until and ENABLE_BTC_4H_TRADING:
+    if now >= paused_until and ENABLE_BTC_4H_TRADING and (not is_live or balance > 0):
         sig = btc.get("signal", "HOLD")
         if sig in ("BUY", "SELL") and not any(p.get("symbol") == BTC_SYMBOL for p in positions) and len(positions) < MAX_SLOTS:
             entry = float(btc["close"])
-            margin_usd = min(SLOT_BUDGET_USD, max(0.0, balance / MAX_SLOTS))
+            budget_ref = BOT_BUDGET_USD if not is_live else balance
+            margin_usd = min(budget_ref / MAX_SLOTS, max(0.0, balance / MAX_SLOTS))
             notional_usd = margin_usd * LEVERAGE
-            size = notional_usd / entry if entry > 0 else 0.0
-            positions.append({
-                "symbol": BTC_SYMBOL,
-                "engine": "BTC_4H_SHIELD",
-                "side": sig,
-                "leverage": LEVERAGE,
-                "entry": entry,
-                "size": size,
-                "margin_usd": round(margin_usd, 2),
-                "notional_usd": round(notional_usd, 2),
-                "sl": btc["sl"],
-                "tp": btc["tp"],
-                "opened_at": now,
-            })
-            place_coindcx_order(BTC_SYMBOL, sig, notional_usd, entry, reduce_only=False)
-            last_action = f"OPEN {BTC_SYMBOL} {sig} @ ${entry:.2f} (3x)"
+            size = notional_usd / entry if entry > 0 and notional_usd > 0 else 0.0
+            if size > 0:
+                positions.append({
+                    "symbol": BTC_SYMBOL,
+                    "engine": "BTC_4H_SHIELD",
+                    "side": sig,
+                    "leverage": LEVERAGE,
+                    "entry": entry,
+                    "size": size,
+                    "margin_usd": round(margin_usd, 2),
+                    "notional_usd": round(notional_usd, 2),
+                    "sl": btc["sl"],
+                    "trail_sl": btc["trail_sl"],
+                    "opened_at": now,
+                })
+                place_coindcx_order(BTC_SYMBOL, sig, notional_usd, entry, reduce_only=False)
+                last_action = f"OPEN {BTC_SYMBOL} {sig} @ ${entry:.2f} ({LEVERAGE:.0f}x)"
 
-    firebase_put("paper_trade/state", {
-        "budget_usd": BOT_BUDGET_USD,
+    firebase_put(state_path, {
+        "budget_usd": default_budget,
         "leverage": LEVERAGE,
         "balance": round(balance, 2),
         "positions": positions,
@@ -478,6 +508,7 @@ def update_bot(btc, gold):
         "last_action": last_action,
         "updated_at": now,
     })
+    return is_live
 
 # ==============================================================================
 # 6. TELUGU LIVE NEWS SENTIMENT
@@ -540,7 +571,7 @@ def worker_loop():
             btc = analyze_btc()
             gold = analyze_gold()
             analyze_btc_15m()
-            update_bot(btc, gold)
+            is_live = update_bot(btc, gold)
 
             now = time.time()
             if now - _LAST_NEWS_TS >= NEWS_INTERVAL_SEC:
@@ -550,7 +581,7 @@ def worker_loop():
             print(
                 f"[SYNC OK] BTC4H:${btc['close']} ({btc['signal']}) | "
                 f"ADX:{btc['adx14']} VOL:{btc['vol_ratio']}x BODY:{btc['body_ratio']*100:.0f}% | "
-                f"LEV={LEVERAGE}x | LIVE={LIVE_TRADING}",
+                f"LEV={LEVERAGE}x | LIVE={is_live}",
                 flush=True
             )
         except Exception as e:
