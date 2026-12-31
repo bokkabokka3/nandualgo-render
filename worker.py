@@ -56,25 +56,31 @@ FIREBASE_DB_URL = os.environ.get(
 
 
 def fetch_klines(symbol: str, interval: str, limit: int = 250):
-    url = f"https://api.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}"
-    try:
-        req = request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with request.urlopen(req, timeout=15) as resp:
-            raw = json.loads(resp.read().decode("utf-8"))
-        return [
-            {
-                "t": int(r[0]),
-                "o": float(r[1]),
-                "h": float(r[2]),
-                "l": float(r[3]),
-                "c": float(r[4]),
-                "v": float(r[5]),
-            }
-            for r in raw
-        ]
-    except Exception as exc:
-        print(f"[binance] klines fetch failed: {exc}", flush=True)
-        return []
+    endpoints = [
+        f"https://data-api.binance.vision/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}",
+        f"https://api.binance.us/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}",
+        f"https://api.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}",
+    ]
+    for url in endpoints:
+        try:
+            req = request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with request.urlopen(req, timeout=15) as resp:
+                raw = json.loads(resp.read().decode("utf-8"))
+            if isinstance(raw, list) and raw:
+                return [
+                    {
+                        "t": int(r[0]),
+                        "o": float(r[1]),
+                        "h": float(r[2]),
+                        "l": float(r[3]),
+                        "c": float(r[4]),
+                        "v": float(r[5]),
+                    }
+                    for r in raw
+                ]
+        except Exception as exc:
+            print(f"[klines] {url} failed: {exc}", flush=True)
+    return []
 
 
 def ema(values, period: int):
@@ -241,7 +247,7 @@ def engine_loop() -> None:
         }
         push_firebase_state(state)
         print(
-            f"[4K Shield] {now} | BT={BACKTEST_EXACT['net_pnl_usd']:+.2f} | STEP={BACKTEST_EXACT['step_exits']} | CAP={BACKTEST_EXACT['cap_exits']}",
+            f"[4K Shield] {now} | BT={BACKTEST_EXACT['net_pnl_usd']:+.2f} | STEP={BACKTEST_EXACT['step_exits']} | CAP={BACKTEST_EXACT['cap_exits']} | radar={radar['trend'] if radar else 'N/A'}",
             flush=True,
         )
         time.sleep(CONFIG["poll_seconds"])
