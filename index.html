@@ -22,7 +22,6 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 84px; }
 
-    /* Top App Header */
     .topbar {
       background: var(--blue);
       padding: 14px 16px;
@@ -40,15 +39,8 @@
     }
 
     .wrap { max-width: 540px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 14px; }
 
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
-    }
-
-    /* Profile + Live Prices */
     .profile-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
     .profile-left { display: flex; align-items: center; gap: 12px; }
     .avatar-lg { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; border: 1px solid var(--border); background: #0f172a; }
@@ -59,7 +51,6 @@
     .btc-px { font-size: 18px; font-weight: 800; color: #60a5fa; }
     .gold-px { font-size: 14px; font-weight: 700; color: var(--amber); margin-top: 2px; }
 
-    /* Status Pills */
     .pills-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
     .pill {
       background: var(--card); border: 1px solid var(--border); border-radius: 12px;
@@ -68,7 +59,6 @@
     .pill.active { border-color: var(--green); color: #34d399; }
     .pill.off { color: var(--muted); opacity: 0.72; }
 
-    /* Engine Tabs */
     .eng-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .eng-btn {
       border: 1px solid var(--border); background: var(--card); color: var(--muted);
@@ -77,7 +67,6 @@
     .eng-btn.active { background: var(--blue-bright); color: #fff; border-color: var(--blue-bright); }
     .eng-btn.off { opacity: 0.55; }
 
-    /* Mode Switch */
     .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .mode-btn {
       border-radius: 12px; padding: 12px; font-size: 13px; font-weight: 800;
@@ -86,7 +75,6 @@
     .mode-btn.practice.active { background: var(--amber); color: #090d16; border-color: var(--amber); }
     .mode-btn.live.active { background: #064e3b; color: #34d399; border-color: var(--green); }
 
-    /* Practice Board */
     .board-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 12px; }
     .board-title { font-size: 16px; font-weight: 800; color: #fff; }
     .board-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -111,7 +99,6 @@
     }
     .slot-wait { color: var(--muted); font-size: 11px; font-weight: 800; }
 
-    /* Radar */
     .radar-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
     .radar-left { display: flex; align-items: center; gap: 10px; }
     .radar-ring {
@@ -130,20 +117,17 @@
     .ind-val { font-size: 14px; font-weight: 800; color: #60a5fa; margin-top: 4px; }
     .shields-line { margin-top: 10px; font-size: 11px; color: var(--muted); text-align: center; }
 
-    /* Close All */
     .btn-close-all {
       width: 100%; background: #450a0a; border: 1px solid #991b1b; color: #fca5a5;
       border-radius: 14px; padding: 14px; font-size: 14px; font-weight: 800; cursor: pointer;
     }
 
-    /* News Ticker */
     .news-bar {
       background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
       padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
     }
     .news-te { font-size: 13px; font-weight: 700; color: #e2e8f0; text-align: right; }
 
-    /* Bottom Nav */
     .bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0; background: #090e1a;
       border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(3, 1fr);
@@ -155,7 +139,6 @@
     }
     .nav-btn.active { color: #fbbf24; }
 
-    /* Views & Tables */
     .view { display: none; }
     .view.active { display: flex; flex-direction: column; gap: 12px; }
     .bt-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
@@ -164,7 +147,6 @@
     .pos { color: #34d399; font-weight: 800; }
     .neg { color: #f87171; font-weight: 800; }
 
-    /* Modal */
     .modal-bg {
       display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72);
       z-index: 60; align-items: center; justify-content: center; padding: 16px;
@@ -189,7 +171,6 @@
   </div>
 
   <div class="wrap">
-    <!-- Top Summary Card -->
     <div class="card">
       <div class="profile-row">
         <div class="profile-left">
@@ -212,17 +193,16 @@
       </div>
 
       <div class="eng-tabs">
-        <button class="eng-btn active" onclick="selectEngine('BTC')">BTC 4H (ON)</button>
-        <button class="eng-btn off" onclick="selectEngine('GOLD')">GOLD 1H (OFF)</button>
-        <button class="eng-btn off" onclick="selectEngine('INTRA')">INTRA 15M (OFF)</button>
+        <button type="button" class="eng-btn active" onclick="selectEngine('BTC')">BTC 4H (ON)</button>
+        <button type="button" class="eng-btn off" onclick="selectEngine('GOLD')">GOLD 1H (OFF)</button>
+        <button type="button" class="eng-btn off" onclick="selectEngine('INTRA')">INTRA 15M (OFF)</button>
       </div>
     </div>
 
-    <!-- TRADE VIEW -->
     <div class="view active" id="view-trade">
       <div class="mode-switch">
-        <button class="mode-btn practice active" id="btnPractice" onclick="setMode(false)">● PRACTICE</button>
-        <button class="mode-btn live" id="btnLive" onclick="setMode(true)">● LIVE (CoinDCX)</button>
+        <button type="button" class="mode-btn practice active" id="btnPractice" onclick="setMode(false)">● PRACTICE</button>
+        <button type="button" class="mode-btn live" id="btnLive" onclick="setMode(true)">● LIVE (CoinDCX)</button>
       </div>
 
       <div class="card">
@@ -265,7 +245,7 @@
               <div style="font-size:12px;color:var(--muted);">BTC 4H • 20-Bar Breakout + EMA200 Shield</div>
             </div>
           </div>
-          <button class="btn-rules" onclick="openRules()">View Rules</button>
+          <button type="button" class="btn-rules" onclick="openRules()">View Rules</button>
         </div>
 
         <div class="ind-grid">
@@ -276,7 +256,7 @@
         <div class="shields-line" id="shieldsLine">Body ≥ 60% • Vol ≥ 1.5x • ADX ≥ 22 • SL 1.6×ATR • TP 2.5×Risk</div>
       </div>
 
-      <button class="btn-close-all" onclick="closeAllTrades()">CLOSE ALL TRADES</button>
+      <button type="button" class="btn-close-all" onclick="closeAllTrades()">CLOSE ALL TRADES</button>
 
       <div class="news-bar">
         <span>📰</span>
@@ -284,7 +264,6 @@
       </div>
     </div>
 
-    <!-- CHART VIEW -->
     <div class="view" id="view-chart">
       <div class="card">
         <div style="font-size:15px;font-weight:800;margin-bottom:8px;">BTCUSDT • 4H Chart</div>
@@ -292,7 +271,6 @@
       </div>
     </div>
 
-    <!-- RESULTS VIEW -->
     <div class="view" id="view-results">
       <div class="card">
         <div style="font-size:16px;font-weight:800;color:#fff;">BTC 4H Shield — Real Backtest Results (3x Lev)</div>
@@ -344,7 +322,6 @@
     </div>
   </div>
 
-  <!-- Rules Modal -->
   <div class="modal-bg" id="rulesModal" onclick="if(event.target===this)closeRules()">
     <div class="modal">
       <h3>BTC 4H Shield — Exact Rules</h3>
@@ -358,15 +335,27 @@
         <li><b>Risk/Reward:</b> 3x Leverage • SL = 1.6×ATR • TP = 2.5×Risk</li>
         <li><b>Engines:</b> GOLD 1H & INTRA 15M are OFF</li>
       </ul>
-      <button class="modal-close" onclick="closeRules()">Close</button>
+      <button type="button" class="modal-close" onclick="closeRules()">Close</button>
     </div>
   </div>
 
-  <!-- Bottom Nav -->
+  <div class="modal-bg" id="closeAllModal" onclick="if(event.target===this)closeAllPopup()">
+    <div class="modal">
+      <h3>Close All Trades?</h3>
+      <p style="font-size:13px;color:var(--muted);line-height:1.5;">
+        ఓపెన్ ఉన్న అన్ని <b>BTC 4H Shield</b> పొజిషన్లు వెంటనే క్లోజ్ అవుతాయి. ఇది కన్ఫర్మే?
+      </p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;">
+        <button type="button" class="modal-close" style="margin-top:0;background:#1e293b;" onclick="closeAllPopup()">రోజా</button>
+        <button type="button" class="modal-close" style="margin-top:0;background:#dc2626;" onclick="confirmCloseAllTrades()">Yes, Close All</button>
+      </div>
+    </div>
+  </div>
+
   <div class="bottom-nav">
-    <button class="nav-btn active" id="nav-trade" onclick="switchTab('trade')">🤖<span>Trade</span></button>
-    <button class="nav-btn" id="nav-chart" onclick="switchTab('chart')">📈<span>Chart</span></button>
-    <button class="nav-btn" id="nav-results" onclick="switchTab('results')">🏆<span>Results</span></button>
+    <button type="button" class="nav-btn active" id="nav-trade" onclick="switchTab('trade')">🤖<span>Trade</span></button>
+    <button type="button" class="nav-btn" id="nav-chart" onclick="switchTab('chart')">📈<span>Chart</span></button>
+    <button type="button" class="nav-btn" id="nav-results" onclick="switchTab('results')">🏆<span>Results</span></button>
   </div>
 
   <script src="https://s3.tradingview.com/tv.js"></script>
@@ -381,6 +370,28 @@
 
     function openRules() { document.getElementById("rulesModal").classList.add("open"); }
     function closeRules() { document.getElementById("rulesModal").classList.remove("open"); }
+
+    function closeAllTrades() { document.getElementById("closeAllModal").classList.add("open"); }
+    function closeAllPopup() { document.getElementById("closeAllModal").classList.remove("open"); }
+
+    async function confirmCloseAllTrades() {
+      closeAllPopup();
+      try {
+        const res = await fetch(`${FB_BASE}/paper_trade/state.json`);
+        const state = (await res.json()) || {};
+        state.positions = [];
+        state.last_action = "Manual Close All";
+        state.updated_at = Math.floor(Date.now() / 1000);
+        await fetch(`${FB_BASE}/paper_trade/state.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(state)
+        });
+        await syncAll();
+      } catch (e) {
+        alert("Close All Error: " + e.message);
+      }
+    }
 
     function selectEngine(eng) {
       if (eng !== "BTC") {
@@ -420,19 +431,6 @@
       document.getElementById("boardTitle").textContent = isLive ? "● Live Trading Board (CoinDCX)" : "● Virtual Practice Board";
     }
 
-    async function closeAllTrades() {
-      const res = await fetch(`${FB_BASE}/paper_trade/state.json`);
-      const state = await res.json() || {};
-      state.positions = [];
-      state.last_action = "Manual Close All";
-      await fetch(`${FB_BASE}/paper_trade/state.json`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(state)
-      });
-      syncAll();
-    }
-
     async function loadHistory() {
       try {
         const res = await fetch(`${FB_BASE}/paper_trade/history.json`);
@@ -450,6 +448,36 @@
           </div>`;
         }).join("");
       } catch (_) {}
+    }
+
+    async function computeFallbackRadar() {
+      try {
+        const r = await fetch("https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=4h&limit=260");
+        const raw = await r.json();
+        if (!Array.isArray(raw) || raw.length < 205) return;
+        const cs = raw.map(x => ({ h: +x[2], l: +x[3], c: +x[4], v: +x[5] }));
+        const closes = cs.map(x => x.c);
+        const ema = (vals, p) => {
+          const k = 2 / (p + 1);
+          let v = vals.slice(0, p).reduce((a, b) => a + b, 0) / p;
+          for (let i = p; i < vals.length; i++) v = vals[i] * k + v * (1 - k);
+          return v;
+        };
+        let atr = 0;
+        for (let i = cs.length - 14; i < cs.length; i++) {
+          const tr = Math.max(cs[i].h - cs[i].l, Math.abs(cs[i].h - cs[i - 1].c), Math.abs(cs[i].l - cs[i - 1].c));
+          atr += tr;
+        }
+        atr /= 14;
+        const lastPx = closes[closes.length - 1];
+        document.getElementById("hdrBtc").textContent = fmtUsd(lastPx);
+        document.getElementById("indEma50").textContent = fmtUsd(ema(closes, 50));
+        document.getElementById("indEma200").textContent = fmtUsd(ema(closes, 200));
+        document.getElementById("indAtr").textContent = fmtUsd(atr);
+        document.getElementById("shieldsLine").textContent = "Fallback 4H Radar Active • Waiting Firebase sync";
+      } catch (e) {
+        document.getElementById("shieldsLine").textContent = "Radar Error: " + e.message;
+      }
     }
 
     async function syncAll() {
@@ -473,6 +501,8 @@
           document.getElementById("indAtr").textContent = fmtUsd(btc.atr14);
           document.getElementById("shieldsLine").textContent =
             `Body ${(Number(btc.body_ratio || 0) * 100).toFixed(0)}% (≥60%) • Vol ${Number(btc.vol_ratio || 0).toFixed(2)}x (≥1.5x) • ADX ${Number(btc.adx14 || 0).toFixed(1)} (≥22)`;
+        } else {
+          await computeFallbackRadar();
         }
         if (gold) document.getElementById("hdrGold").textContent = fmtUsd(gold.close);
 
@@ -518,7 +548,9 @@
         if (news && (news.headline_te || news.headline)) {
           document.getElementById("newsTe").textContent = news.headline_te || news.headline;
         }
-      } catch (_) {}
+      } catch (_) {
+        await computeFallbackRadar();
+      }
     }
 
     syncAll();
